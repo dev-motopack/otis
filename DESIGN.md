@@ -80,9 +80,11 @@ MAGIC 8 | key id 16 | box_id 32 | position p 32 | salt n 32 | wrapped CK 64 | li
 **Sending.** The sender takes the next unused step `i` in its direction, derives the leaf and deletes it at once. The message does not leave the device until the state is saved to disk; after a crash at worst one step is wasted, but no step is ever used twice. The step is hidden by the secret permutation (`p = π(2i + direction)`), so neither the order nor the number of messages can be read from them.
 
 ```
-MAGIC 8 | channel id 16 | position p 32 | C | tag 64
+MAGIC 8 | position p 32 | C | tag 64
 V = HMAC(leaf_i, "OTIS|mesaj-deger|" ‖ p)     C = message ⊕ HMAC(Ks, block no)     tag = HMAC(Km, header ‖ C)
 ```
+
+The channel id is not part of the message, so an observer cannot tell that two messages belong to the same channel.
 
 **Receiving.** The receiver finds the step and direction with `π⁻¹(p)`, derives the leaf, checks the tag and opens the message. It then deletes **only that leaf** from the tree (puncturing). Late or out-of-order messages can therefore still be opened, while an opened message can never be opened again: its leaf is gone and cannot be recomputed from the remaining nodes.
 
@@ -96,12 +98,30 @@ V = HMAC(leaf_i, "OTIS|mesaj-deger|" ‖ p)     C = message ⊕ HMAC(Ks, block n
 2. *Carrier:* A carrier such as WhatsApp, email or a USB stick moves the message. It can neither read nor alter the content, but it can delay or drop the message, and it sees who the message goes to.
 3. *State size:* With in-order delivery each side keeps at most 128 nodes. Every lost message adds at most 128 more nodes on the receiving side.
 
-## 7. Verification
+## 7. Implementation security
 
-`python test_otis.py` runs 19 tests.
+Correct mathematics can still be broken by implementation mistakes. The measures below close the weaknesses found in an internal audit. Each one is guarded by a test.
+
+1. **Concurrent use.** When the same channel or pad file was used by two processes at once, both could pick the same value and use it for two messages, leaking the XOR of the two messages (demonstrated during the audit). Every state file is now protected by an operating-system lock (`fcntl.flock`, or `msvcrt.locking` on Windows). The lock covers only the "read, pick a value, save" moment; passwords and messages are asked for before it is taken. The test is deterministic: it widens the race window on purpose and proves first that the weakness really occurs without the lock, then that the lock closes it.
+2. **File permissions.** Key, channel and pad files, as well as opened contents, are created readable by their owner only (`0600`). Previously they were readable by everyone on Linux and macOS.
+3. **Atomic, durable writes.** State files are written to a unique temporary file, flushed to disk and swapped in one step; then the directory is flushed too. After a sudden power loss you get either the old state or the new one, never a mix.
+4. **Password.** scrypt uses the OWASP-recommended parameters N = 2¹⁷, r = 8, p = 1, so every password guess needs about 128 MiB of memory. The parameter is stored in the file.
+5. **Clock skew.** The rotation target can never be behind the most advanced lid in the vault. Even if a device with a slow clock rotates, boxes never fall back to a step the other device cannot reach.
+6. **Comparisons.** All tag comparisons are constant-time (`hmac.compare_digest`).
+
+**Honest limits for all modes.**
+1. *Metadata:* Encrypted content cannot be read, but its size is visible. One-time pad messages carry their pad offset in the clear, which reveals the order of messages in one direction. Vault boxes show which key they belong to.
+2. *Backups and cloud history:* An old copy of a key, channel or pad file brings deleted values back, and forward secrecy is lost for that copy. Do not keep these files in folders with version history such as OneDrive, Google Drive or Dropbox, or in backups. The two devices are the backup.
+3. *No post-compromise recovery:* If a key file is stolen, later boxes and messages can also be read until a new key is created. If you suspect compromise, create a new key, channel or pad.
+4. *Memory:* Python cannot reliably erase secrets from memory; the swap or hibernation file may write them to disk. Full-disk encryption reduces this risk.
+
+## 8. Verification
+
+`python test_otis.py` runs 24 tests.
 - *Vault mode:* invertibility and non-repetition of the permutation, out-of-order jumps, forward secrecy, rotation, two devices and 40 years, a box left outside the vault, crash recovery, wrong key and tampering, password, fixed test vectors.
 - *One-time pad mode:* ciphertext equals `message ⊕ pad` exactly, single read and deletion on both sides, directions never overlap and sending stops when the pad runs out, tampering and wrong pad, extra entropy.
 - *Message mode:* both directions, out-of-order delivery and single opening; used leaves cannot be recomputed on either side and the state stays small; puncturing deletes exactly one leaf; tampering, another channel, and loading from a password-protected file.
+- *Implementation security:* concurrent sends never reuse a value or a pad byte (and the weakness is shown to occur without the lock), file permissions and scrypt parameter, clock skew, messages cannot be linked to a channel.
 
 The position and value in `test_vektorleri.json` were verified by recomputing them with nothing but `hmac`, without using the implementation's code.
 

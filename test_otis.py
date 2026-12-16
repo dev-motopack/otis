@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """OTIS testleri.  Çalıştır:  python test_otis.py"""
+import contextlib
 import json
 import os
 import secrets
 import shutil
+import stat
+import threading
+import time
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import otis as sk
@@ -267,6 +272,98 @@ class MesajKipi(unittest.TestCase):
             self.assertEqual(sk.Kanal.yukle(yol, parola="p").al(m), b"gizli")  # reddedilenler tüketmedi
         finally:
             shutil.rmtree(d)
+
+
+class UygulamaGuvenligi(unittest.TestCase):
+    """Denetimde bulunan açıkların kalıcı olarak kapandığını kanıtlar."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.d)
+
+    def _yol(self, ad):
+        return os.path.join(self.d, ad)
+
+    def _yaris(self, gonder, hedef, ad, kilitli):
+        """İki iş parçacığı aynı anda gönderir. Durum okunduktan hemen sonra 0,2 sn
+        beklenir; böylece yarış penceresi her seferinde açılır (belirlenimci test).
+        Döner: iki mesajın kullandığı değerler aynı mı."""
+        asil = getattr(hedef, ad)
+
+        def yavas(*a, **k):
+            sonuc = asil(*a, **k)
+            time.sleep(0.2)
+            return sonuc
+        yamalar = [mock.patch.object(hedef, ad, yavas)]
+        if not kilitli:
+            yamalar.append(mock.patch.object(sk, "_kilitli", lambda yol: contextlib.nullcontext()))
+        sonuclar, hatalar = [], []
+
+        def is_(i):
+            try:
+                sonuclar.append(gonder(i))
+            except Exception as e:      # iş parçacığındaki hata yutulmasın
+                hatalar.append(e)
+        with contextlib.ExitStack() as yigin:
+            for y in yamalar:
+                yigin.enter_context(y)
+            isler = [threading.Thread(target=is_, args=(i,)) for i in range(2)]
+            for t in isler:
+                t.start()
+            for t in isler:
+                t.join()
+        self.assertEqual(hatalar, [])
+        return sonuclar[0] == sonuclar[1]
+
+    def test_ayni_anda_gonderilen_mesajlar_ayni_degeri_kullanmaz(self):
+        sk.Kanal.cift()[0].kaydet(self._yol("A.kanal"))
+        konum = lambda i: sk.kanal_gonder(self._yol("A.kanal"), b"m%d" % i)[8:40]
+        self.assertTrue(self._yaris(konum, sk.Kanal, "yukle", kilitli=False))     # kilitsiz: açık var
+        self.assertFalse(self._yaris(konum, sk.Kanal, "yukle", kilitli=True))     # kilitli: kapandı
+
+    def test_ayni_anda_gonderilen_otp_mesajlari_ayni_pedi_kullanmaz(self):
+        sk.ped_olustur(self._yol("A.ped"), self._yol("B.ped"), 1 << 16)
+        ofset = lambda i: sk.otp_kilitle(self._yol("A.ped"), b"m%d" % i)[0][25:33]
+        self.assertTrue(self._yaris(ofset, sk, "_ped_baslik", kilitli=False))     # kilitsiz: açık var
+        self.assertFalse(self._yaris(ofset, sk, "_ped_baslik", kilitli=True))     # kilitli: kapandı
+
+    @unittest.skipIf(os.name == "nt", "Windows'ta izinler kullanıcı klasöründen gelir")
+    def test_gizli_dosyalari_yalnizca_sahibi_okuyabilir(self):
+        eski = os.umask(0o022)
+        try:
+            sk.Anahtar.yeni().kaydet(self._yol("k.key"), parola="p")
+            sk.Kanal.cift()[0].kaydet(self._yol("A.kanal"))
+            sk.ped_olustur(self._yol("A.ped"), self._yol("B.ped"), 4096)
+        finally:
+            os.umask(eski)
+        for ad in ["k.key", "A.kanal", "A.ped", "B.ped"]:
+            self.assertEqual(stat.S_IMODE(os.stat(self._yol(ad)).st_mode), 0o600, ad)
+        with open(self._yol("k.key"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["scrypt_n"], 17)                     # OWASP: N = 2^17
+
+    def test_saati_geride_kalan_cihaz_kutulari_geriye_tasiyamaz(self):
+        a = sk.Anahtar.yeni()
+        a.kaydet(self._yol("A.key"))
+        shutil.copyfile(self._yol("A.key"), self._yol("B.key"))
+        y = self._yol("kutu.otis")
+        with open(y, "wb") as f:
+            f.write(sk.kilitle(a, b"saat farki"))
+        sk.dondur(a, self._yol("A.key"), [y], hedef=2 * GUN)                    # A'nın saati ileride
+        b = sk.Anahtar.yukle(self._yol("B.key"))
+        sk.dondur(b, self._yol("B.key"), [y], hedef=GUN)                        # B'nin saati geride
+        self.assertEqual(b.adim, 2 * GUN)                                       # kapak geriye inmedi
+        with open(y, "rb") as f:
+            kutu = f.read()
+        self.assertEqual(sk.ac(sk.Anahtar.yukle(self._yol("A.key")), kutu), b"saat farki")
+
+    def test_mesajlar_kanala_ve_birbirine_baglanamaz(self):
+        a, _ = sk.Kanal.cift()
+        m1, m2 = a.gonder(b"x"), a.gonder(b"y")
+        self.assertNotIn(a.kimlik, m1)
+        self.assertEqual(m1[:8], m2[:8])                                        # yalnızca biçim etiketi ortak
+        self.assertNotEqual(m1[8:40], m2[8:40])
 
 
 class TestVektorleri(unittest.TestCase):

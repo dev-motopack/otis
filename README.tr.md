@@ -38,6 +38,7 @@ python otis.py izle benim.key --saniye 5           # sayacın gizli düzende atl
 - Anahtarı kaybedersen kutular açılamaz. Kurtarma, ana anahtar ya da sıfırlama yok.
 - Döndürürken bir kutunun bütün kopyaları kasanın içinde olsun. Dışarıda kalan kopya eski adımda kalır ve açılamaz hâle gelir.
 - İki cihaz aynı kasayı döndürdüğünde ikisi de her kutuyu her zaman açabilir.
+- Anahtar, kanal ve ped dosyalarını sürüm geçmişi tutan klasörlerde (OneDrive, Google Drive, Dropbox) ya da yedeklerde saklama: eski bir kopya, silinmiş değerleri geri getirir. Yedek, iki cihazın kendisidir.
 
 ## Gerçek OTP kipi
 

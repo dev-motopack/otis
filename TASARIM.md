@@ -81,9 +81,11 @@ SİHİR 8 | kimlik 16 | kutu_id 32 | konum p 32 | tuz n 32 | sarılı CK 64 | ka
 **Gönderme.** Gönderen, kendi yönündeki sıradaki kullanılmamış adımı `i` seçer. Yaprağı türetir ve hemen siler. Durum diske kaydedilmeden mesaj cihazdan çıkmaz; kesinti olursa en kötü ihtimalle bir adım boşa gider, ama hiçbir adım iki kez kullanılmaz. Adım, gizli permütasyonla gizlenir (`p = π(2i + yön)`), bu yüzden mesajlardan ne sıraları ne de sayıları okunabilir.
 
 ```
-SİHİR 8 | kanal kimliği 16 | konum p 32 | C | mühür 64
+SİHİR 8 | konum p 32 | C | mühür 64
 V = HMAC(yaprak_i, "OTIS|mesaj-deger|" ‖ p)     C = mesaj ⊕ HMAC(Ks, blok no)     mühür = HMAC(Km, başlık ‖ C)
 ```
+
+Kanal kimliği mesajda yer almaz. Bu yüzden dışarıdan bakan biri, iki mesajın aynı kanala ait olduğunu anlayamaz.
 
 **Alma.** Alan, `π⁻¹(p)` ile adımı ve yönü bulur, yaprağı türetir, mührü doğrular ve mesajı açar. Ardından ağaçtan **yalnızca o yaprağı** siler (delme). Geç ya da sırasız gelen mesajlar bu sayede açılabilir. Açılmış bir mesaj ise bir daha açılamaz; çünkü yaprağı silinmiştir ve kalan düğümlerden geri hesaplanamaz.
 
@@ -97,12 +99,30 @@ V = HMAC(yaprak_i, "OTIS|mesaj-deger|" ‖ p)     C = mesaj ⊕ HMAC(Ks, blok no
 2. *Taşıyıcı:* Mesajı WhatsApp, e-posta ya da USB gibi bir taşıyıcı götürür. Taşıyıcı içeriği okuyamaz ve değiştiremez, ama mesajı geciktirebilir ya da hiç iletmeyebilir. Mesajın kime gittiği de taşıyıcıya görünür.
 3. *Durum büyüklüğü:* Sıralı teslimde her iki taraf da en fazla 128 düğüm tutar. Her kayıp mesaj alan tarafa en fazla 128 düğüm daha ekler.
 
-## 7. Doğrulama
+## 7. Uygulama güvenliği
 
-`python test_otis.py` komutu 19 testi çalıştırır.
+Matematik doğru olsa bile uygulama hataları bir sistemi kırabilir. Aşağıdaki önlemler, bir iç denetimde bulunan açıkları kapatır. Her biri bir testle korunur.
+
+1. **Eşzamanlı kullanım.** Aynı kanal ya da ped dosyası iki işlemde aynı anda açıldığında, iki işlemin aynı değeri seçip iki mesajda kullanması mümkündü ve bu, iki mesajın XOR'unu sızdırırdı (denetimde kanıtlandı). Artık her durum dosyası işletim sistemi düzeyinde bir kilitle korunuyor (`fcntl.flock`, Windows'ta `msvcrt.locking`). Kilit yalnızca "oku, değeri seç, kaydet" anını kapsar; parola ve mesaj kilit alınmadan önce sorulur. Test belirlenimcidir: yarış penceresini yapay olarak açar ve önce kilitsiz hâlde açığın gerçekten oluştuğunu, sonra kilitle kapandığını kanıtlar.
+2. **Dosya izinleri.** Anahtar, kanal ve ped dosyaları ile açılan içerikler, yalnızca sahibinin okuyabileceği şekilde (`0600`) oluşturulur. Önceden Linux ve macOS'ta herkes okuyabiliyordu.
+3. **Atomik ve dayanıklı yazım.** Durum dosyaları her yazımda benzersiz bir geçici dosyaya yazılır, diske işlenir, tek adımda yerine konur; ardından klasör de diske işlenir. Ani güç kesintisinde ya eski durum ya da yeni durum kalır, ikisinin karışımı asla.
+4. **Parola.** scrypt, OWASP'ın önerdiği değerlerle çalışır: N = 2¹⁷, r = 8, p = 1. Her parola denemesi yaklaşık 128 MiB bellek ister. Parametre dosyada saklanır.
+5. **Saat farkı.** Döndürme hedefi, kasadaki en ileri kapaktan geride olamaz. Saati geride kalan bir cihaz da döndürse, kutular diğer cihazın erişemeyeceği bir adıma inmez.
+6. **Karşılaştırmalar.** Tüm mühür karşılaştırmaları sabit zamanlıdır (`hmac.compare_digest`).
+
+**Tüm kipler için dürüst sınırlar.**
+1. *Üst veri:* Şifreli içerik okunamaz, ama boyutu görünür. OTP mesajları kendi ped konumunu açıkta taşır; bu, bir yöndeki mesajların sırasını ele verir. Kasa kutuları hangi anahtara ait olduklarını gösterir.
+2. *Yedekler ve bulut geçmişi:* Anahtar, kanal ya da ped dosyasının eski bir kopyası, silinmiş değerleri geri getirir; ileri gizlilik o kopya için ortadan kalkar. Bu dosyaları OneDrive, Google Drive ya da Dropbox gibi sürüm geçmişi tutan klasörlerde ve yedeklerde saklama. Yedek, iki cihazın kendisidir.
+3. *Ele geçirilmeden sonra iyileşme yok:* Bir anahtar dosyası çalınırsa, yeni bir anahtar oluşturulana kadar sonraki kutular ve mesajlar da açılabilir. Şüphe varsa yeni bir anahtar, kanal ya da ped oluştur.
+4. *Bellek:* Python, sırları bellekten güvenilir biçimde silemez; takas dosyası ya da hazırda bekletme dosyası onları diske yazabilir. Tam disk şifrelemesi bu riski azaltır.
+
+## 8. Doğrulama
+
+`python test_otis.py` komutu 24 testi çalıştırır.
 - *Kasa kipi:* permütasyonun tersinirliği ve tekrarsızlığı, sırasız atlama, ileri gizlilik, döndürme, iki cihaz ve 40 yıl, kasadan ayrılan kutu, kesinti kurtarma, yanlış anahtar ve kurcalama, parola, sabit test vektörleri.
 - *OTP kipi:* şifreli metnin birebir `mesaj ⊕ ped` olması, tek okuma ve iki tarafta silme, yönlerin hiç çakışmaması ve ped tükenince durma, kurcalama ve yanlış ped, ek entropi.
 - *Mesaj kipi:* iki yön, sırasız teslim ve tek açılma; kullanılan yaprakların iki tarafta da hesaplanamaması ve durumun küçük kalması; delmenin yalnızca tek yaprağı silmesi; kurcalama, başka kanal ve parolalı dosyadan yükleme.
+- *Uygulama güvenliği:* eşzamanlı gönderimde aynı değerin ve aynı ped baytının iki kez kullanılamaması (kilitsizken açığın oluştuğu da kanıtlanır), dosya izinleri ve scrypt parametresi, saat farkı, mesajların kanala bağlanamaması.
 
 `test_vektorleri.json` dosyasındaki konum ve değer, uygulama kodu kullanılmadan yalnızca `hmac` ile yeniden hesaplanarak doğrulandı.
 

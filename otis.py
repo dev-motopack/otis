@@ -26,6 +26,7 @@ anahtar eski adımları siler. Gövdeye hiç dokunulmaz.
 
 import argparse
 import base64
+import contextlib
 import getpass
 import hashlib
 import hmac
@@ -44,6 +45,7 @@ SIHIR = b"OTIS\x00\x00\x00\x01"
 BASLIK = 312                        # 8+16+32+32+32+64+64+64
 PARCA = 1 << 20
 ANAHTAR_TURU = "otis-anahtar"
+SCRYPT_N = 17                       # parola: N = 2^17 (OWASP önerisi)
 
 
 class OtisHatasi(Exception):
@@ -56,6 +58,58 @@ def _h(k, v):
 
 def _xor(a, b):
     return (int.from_bytes(a, "big") ^ int.from_bytes(b[:len(a)], "big")).to_bytes(len(a), "big")
+
+
+_KIPLER = {"xb": (os.O_WRONLY | os.O_CREAT | os.O_EXCL, "wb"),
+           "w": (os.O_WRONLY | os.O_CREAT | os.O_TRUNC, "w")}
+
+
+def _gizli_ac(yol, kip):
+    """Yalnızca sahibinin okuyup yazabileceği (0600) bir dosya açar."""
+    bayrak, fkip = _KIPLER[kip]
+    fd = os.open(yol, bayrak | getattr(os, "O_BINARY", 0), 0o600)
+    if hasattr(os, "fchmod"):
+        os.fchmod(fd, 0o600)                       # önceden kalmış bir dosyanın izni de daraltılır
+    return os.fdopen(fd, fkip, **({"encoding": "utf-8"} if fkip == "w" else {}))
+
+
+def _degistir(gecici, yol):
+    """Atomik değiştirme; klasör de diske yazılır, ani kapanmada yeni durum kaybolmaz."""
+    os.replace(gecici, yol)
+    if os.name != "nt":
+        fd = os.open(os.path.dirname(os.path.abspath(yol)), os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+@contextlib.contextmanager
+def _kilitli(yol):
+    """Aynı durum dosyasını kullanan işlemleri sıraya sokar; böylece bir değer
+    (yaprak ya da ped baytı) iki işlem tarafından asla aynı anda seçilemez."""
+    with open(yol + ".kilit", "a+b") as f:
+        f.seek(0)
+        if os.name == "nt":
+            import msvcrt
+            while True:
+                try:
+                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError:
+                    time.sleep(0.05)
+            try:
+                yield
+            finally:
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(f, fcntl.LOCK_UN)
 
 
 def _b(x, n=32):
@@ -146,20 +200,20 @@ def _dosya_yaz(yol, tur, kimlik, gizli, parola=None, yeni_dosya=False):
     kayit = {"tur": tur, "kimlik": kimlik.hex()}
     if parola:
         tuz = secrets.token_bytes(32)
-        kk = _parola_anahtari(parola, tuz)
+        kk = _parola_anahtari(parola, tuz, SCRYPT_N)
         sifreli = _xor(gizli, _akis(kk[:64], 0, len(gizli)))
-        kayit.update(tuz=tuz.hex(), gizli=base64.b64encode(sifreli).decode(),
+        kayit.update(tuz=tuz.hex(), scrypt_n=SCRYPT_N, gizli=base64.b64encode(sifreli).decode(),
                      muhur=_h(kk[64:], sifreli).hex())
     else:
         kayit["gizli"] = base64.b64encode(gizli).decode()
     if yeni_dosya and os.path.exists(yol):
         raise OtisHatasi(f"{yol} zaten var. Bir anahtarın üzerine asla yazılmaz.")
-    gecici = yol + ".yaziliyor"
-    with open(gecici, "w", encoding="utf-8") as f:
+    gecici = f"{yol}.{secrets.token_hex(4)}.yaziliyor"     # her yazım kendi geçici dosyasına
+    with _gizli_ac(gecici, "w") as f:
         json.dump(kayit, f, indent=1)
         f.flush()
         os.fsync(f.fileno())
-    os.replace(gecici, yol)
+    _degistir(gecici, yol)
 
 
 def _dosya_oku(yol, tur, parola=None):
@@ -172,7 +226,7 @@ def _dosya_oku(yol, tur, parola=None):
     if "tuz" in kayit:
         if parola is None:
             raise OtisHatasi("Bu dosya parola korumalı.")
-        kk = _parola_anahtari(parola, bytes.fromhex(kayit["tuz"]))
+        kk = _parola_anahtari(parola, bytes.fromhex(kayit["tuz"]), kayit["scrypt_n"])
         if not hmac.compare_digest(_h(kk[64:], ham), bytes.fromhex(kayit["muhur"])):
             raise OtisHatasi("Parola yanlış ya da dosya bozuk.")
         ham = _xor(ham, _akis(kk[:64], 0, len(ham)))
@@ -247,8 +301,10 @@ class Anahtar:
         return a
 
 
-def _parola_anahtari(parola, tuz):
-    return hashlib.scrypt(parola.encode(), salt=tuz, n=1 << 15, r=8, p=1, maxmem=1 << 26, dklen=128)
+def _parola_anahtari(parola, tuz, n_us):
+    """scrypt (N = 2^n_us, r = 8, p = 1): her parola denemesi ~128 MiB bellek ister."""
+    return hashlib.scrypt(parola.encode(), salt=tuz, n=1 << n_us, r=8, p=1,
+                          maxmem=1 << 28, dklen=128)
 
 
 # ---------------------------------------------------------------------------
@@ -259,7 +315,8 @@ def _parola_anahtari(parola, tuz):
 # mesajın yaprağını siler; geç gelen mesajlar açılabilir, açılan bir daha açılmaz.
 # Adım, gizli permütasyonla 2^256'lık uzayda bir konuma gizlenir.
 #
-# Mesaj:  SİHİR 8 | kanal kimliği 16 | konum 32 | C | mühür 64
+# Mesaj:  SİHİR 8 | konum 32 | C | mühür 64
+# Kanal kimliği mesajda yer almaz; mesajlar birbirine ya da kanala bağlanamaz.
 # ---------------------------------------------------------------------------
 KNL_SIHIR = b"OTISKNL\x01"
 KANAL_TURU = "otis-kanal"
@@ -292,26 +349,24 @@ class Kanal:
         adim = o << (DERINLIK - s)                    # sıradaki kullanılmamış adım
         p, ks, km = self._anahtarlar(self.yon, adim, _ortu_yaprak(self._gonder, adim))
         self._gonder = _delik(self._gonder, adim)
-        on = KNL_SIHIR + self.kimlik + p
+        on = KNL_SIHIR + p
         c = _xor(veri, _akis(ks, 0, len(veri)))
         return on + c + _h(km, on + c)
 
     def al(self, mesaj):
-        if len(mesaj) < 120 or not mesaj.startswith(KNL_SIHIR):
+        if len(mesaj) < 104 or not mesaj.startswith(KNL_SIHIR):
             raise OtisHatasi("Bu bir OTIS mesajı değil.")
-        if mesaj[8:24] != self.kimlik:
-            raise OtisHatasi("Bu mesaj başka bir kanala ait.")
-        j = self._perm.adim(int.from_bytes(mesaj[24:56], "big"))
+        j = self._perm.adim(int.from_bytes(mesaj[8:40], "big"))
         yon, adim = j & 1, j >> 1
         if yon == self.yon:
-            raise OtisHatasi("Bu mesajı bu cihaz göndermiş; yalnızca karşı cihaz açabilir.")
+            raise OtisHatasi("Bu mesaj bu cihazdan gönderilmiş ya da bu kanala ait değil.")
         yaprak = _ortu_yaprak(self._al, adim)
         if yaprak is None:
-            raise OtisHatasi("Bu mesaj zaten açılmış ya da geçersiz.")
+            raise OtisHatasi("Bu mesaj zaten açılmış ya da bu kanala ait değil.")
         _, ks, km = self._anahtarlar(yon, adim, yaprak)
-        c = mesaj[56:-64]
-        if not hmac.compare_digest(_h(km, mesaj[:56] + c), mesaj[-64:]):
-            raise OtisHatasi("Mühür tutmuyor: mesaj kurcalanmış.")
+        c = mesaj[40:-64]
+        if not hmac.compare_digest(_h(km, mesaj[:40] + c), mesaj[-64:]):
+            raise OtisHatasi("Mühür tutmuyor: mesaj kurcalanmış ya da bu kanala ait değil.")
         self._al = _delik(self._al, adim)
         return _xor(c, _akis(ks, 0, len(c)))
 
@@ -327,6 +382,24 @@ class Kanal:
         if k.kimlik.hex() != kimlik:
             raise OtisHatasi("Kanal dosyası bozuk (kimlik tutmuyor).")
         return k
+
+
+def kanal_gonder(yol, veri, parola=None):
+    """Kilit altında yükler, gönderir ve kaydeder. Mesaj, kullanılan yaprak diskten
+    silindikten sonra döner; aynı anda çalışan iki işlem aynı yaprağı seçemez."""
+    with _kilitli(yol):
+        k = Kanal.yukle(yol, parola)
+        mesaj = k.gonder(veri)
+        k.kaydet(yol, parola)
+    return mesaj
+
+
+def kanal_al(yol, mesaj, teslim, parola=None):
+    """Kilit altında açar, teslim(veri) ile verir, sonra yaprağı silip kaydeder."""
+    with _kilitli(yol):
+        k = Kanal.yukle(yol, parola)
+        teslim(k.al(mesaj))
+        k.kaydet(yol, parola)
 
 
 # ---------------------------------------------------------------------------
@@ -433,25 +506,25 @@ def dondur(a, anahtar_yolu, kutular, hedef=None, parola=None, _kesinti=False):
       3) kutulara yazılır              4) anahtar ilerletilip kaydedilir (atomik)
       5) günlük kaldırılır
     4'ten önce kesilirse eski durum hâlâ yerindedir ve günlük işi tamamlar."""
-    hedef = a.adim_simdi() if hedef is None else hedef
-    if hedef < a.adim:
-        raise OtisHatasi("Sayaç geriye gidemez.")
-    yeni, erisilemez = {}, []
+    acik, erisilemez = {}, []
     for yol in kutular:
         with open(yol, "rb") as f:
             b = f.read(BASLIK)
         try:
-            ck, kutu_id, govde_muhru, _ = _kapak_ac(a, b)
+            acik[os.path.realpath(yol)] = _kapak_ac(a, b)      # kısayollar tek kutu sayılır
         except OtisHatasi as e:
             erisilemez.append((yol, str(e)))
-            continue
-        yeni[os.path.abspath(yol)] = _kapak_yap(a, hedef, kutu_id, ck, govde_muhru)
+    # Hedef, kasadaki en ileri kapaktan geride olamaz: saati geride kalan bir cihaz
+    # da döndürse, kutular hiçbir zaman diğer cihazın erişemeyeceği bir adıma inmez.
+    hedef = max([a.adim_simdi() if hedef is None else hedef] + [k[3] for k in acik.values()])
+    yeni = {y: _kapak_yap(a, hedef, kutu_id, ck, govde_muhru)
+            for y, (ck, kutu_id, govde_muhru, _) in acik.items()}
     gunluk = _gunluk_yolu(anahtar_yolu)
     with open(gunluk + ".yaziliyor", "w", encoding="utf-8") as f:
         json.dump({"hedef": hedef, "kapaklar": {y: b.hex() for y, b in yeni.items()}}, f)
         f.flush()
         os.fsync(f.fileno())
-    os.replace(gunluk + ".yaziliyor", gunluk)
+    _degistir(gunluk + ".yaziliyor", gunluk)
     for y, b in yeni.items():
         _baslik_yaz(y, b)
     if _kesinti:
@@ -522,7 +595,7 @@ def ped_olustur(yol_a, yol_b, boyut, ek_entropi=None):
     for yol, rol in ((yol_a, 0), (yol_b, 1)):
         if os.path.exists(yol):
             raise OtisHatasi(f"{yol} zaten var.")
-        with open(yol, "xb") as f:
+        with _gizli_ac(yol, "xb") as f:
             f.write(PED_SIHIR + ped_id + bytes([rol]) + _b(boyut, 8) + _b(rol * (boyut // 2), 8) + ped)
             f.flush()
             os.fsync(f.fileno())
@@ -546,7 +619,7 @@ def _bolge(f, ofset, uzunluk, sifirla=False):
 
 
 def otp_kilitle(ped_yolu, veri):
-    with open(ped_yolu, "r+b") as f:
+    with _kilitli(ped_yolu), open(ped_yolu, "r+b") as f:
         ped_id, rol, boyut, imlec = _ped_baslik(f)
         son = boyut // 2 if rol == 0 else boyut
         gereken = MUHUR_ANAHTARI + len(veri)
@@ -567,7 +640,7 @@ def otp_ac(ped_yolu, mesaj, cikis):
         raise OtisHatasi("Bu bir OTIS OTP mesajı değil.")
     yon, ofset, uzunluk = mesaj[24], int.from_bytes(mesaj[25:33], "big"), int.from_bytes(mesaj[33:41], "big")
     c, muhur = mesaj[MSJ_BASLIK:-66], mesaj[-66:]
-    with open(ped_yolu, "r+b") as f:
+    with _kilitli(ped_yolu), open(ped_yolu, "r+b") as f:
         ped_id, rol, boyut, _ = _ped_baslik(f)
         if mesaj[8:24] != ped_id:
             raise OtisHatasi("Bu mesaj başka bir pede ait.")
@@ -593,10 +666,11 @@ def _zaman(sn):
     return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(sn))
 
 
-def _yukle(yol, sinif):
+def _parola(yol):
+    """Dosya parola korumalıysa parolayı sorar. Kilit alınmadan önce çağrılır:
+    kullanıcı yazarken başka işlemler bekletilmez."""
     with open(yol, encoding="utf-8") as f:
-        parola = getpass.getpass("Parola: ") if "tuz" in json.load(f) else None
-    return sinif.yukle(yol, parola), parola
+        return getpass.getpass("Parola: ") if "tuz" in json.load(f) else None
 
 
 def _yeni_parola(istendi):
@@ -608,11 +682,21 @@ def _yeni_parola(istendi):
     return parola
 
 
+@contextlib.contextmanager
+def _anahtar_oturumu(yol):
+    """Anahtarı kilit altında yükler; kilit, blok bitene kadar tutulur."""
+    parola = _parola(yol)
+    with _kilitli(yol):
+        a = Anahtar.yukle(yol, parola)
+        if gunlugu_tamamla(a, yol, parola):
+            print("Yarıda kalmış bir döndürme tamamlandı.")
+        yield a, parola
+
+
 def _anahtar_ac(yol):
-    a, parola = _yukle(yol, Anahtar)
-    if gunlugu_tamamla(a, yol, parola):
-        print("Yarıda kalmış bir döndürme tamamlandı.")
-    return a, parola
+    """Durumu değiştirmeyen komutlar için: kilit yalnızca yükleme süresince tutulur."""
+    with _anahtar_oturumu(yol) as sonuc:
+        return sonuc
 
 
 def _gonder_cli(girdi, kilitle_fn, uzanti):
@@ -640,7 +724,7 @@ def _ac_cli(mesaj, cikti, uzanti, ac_fn):
             m = f.read()
 
         def teslim(veri):
-            with open(cikti, "xb") as f:
+            with _gizli_ac(cikti, "xb") as f:
                 f.write(veri)
                 f.flush()
                 os.fsync(f.fileno())
@@ -688,20 +772,20 @@ def komut_ac(x):
         sys.exit(f"{cikti} zaten var; -o ile başka bir ad ver.")
     gecici = cikti + ".yariyolda"
     try:
-        with open(x.kutu, "rb") as g, open(gecici, "xb") as c:
+        with open(x.kutu, "rb") as g, _gizli_ac(gecici, "xb") as c:
             adim = ac_akis(a, g, c, os.path.getsize(x.kutu))
     except OtisHatasi as e:
         if os.path.exists(gecici):
             os.remove(gecici)
         sys.exit(f"AÇILAMADI: {e}")
-    os.replace(gecici, cikti)
+    _degistir(gecici, cikti)
     print(f"Açıldı: {cikti}  (kapak en son {_zaman(a.adim_zamani(adim))} adımına dönmüş)")
 
 
 def komut_dondur(x):
-    a, parola = _anahtar_ac(x.anahtar)
-    onceki = a.adim
-    tasinan, erisilemez = dondur(a, x.anahtar, list(_kutular(x.kasa)), parola=parola)
+    with _anahtar_oturumu(x.anahtar) as (a, parola):
+        onceki = a.adim
+        tasinan, erisilemez = dondur(a, x.anahtar, list(_kutular(x.kasa)), parola=parola)
     print(f"{tasinan} kutunun kapağı şimdiki adıma ({a.adim}) taşındı; "
           f"{a.adim - onceki} eski değer silindi.")
     for yol, neden in erisilemez:
@@ -784,22 +868,15 @@ def komut_kanal(x):
 
 
 def komut_gonder(x):
-    k, parola = _yukle(x.kanal, Kanal)
+    parola = _parola(x.kanal)
 
-    def kilitle(veri):
-        mesaj = k.gonder(veri)
-        k.kaydet(x.kanal, parola)        # yaprak silinmeden mesaj cihazdan çıkmaz
-        return mesaj
-    _gonder_cli(x.girdi, kilitle, ".msj")
+    _gonder_cli(x.girdi, lambda veri: kanal_gonder(x.kanal, veri, parola), ".msj")
 
 
 def komut_al(x):
-    k, parola = _yukle(x.kanal, Kanal)
+    parola = _parola(x.kanal)
 
-    def ac(mesaj, teslim):
-        teslim(k.al(mesaj))
-        k.kaydet(x.kanal, parola)
-    _ac_cli(x.mesaj, x.cikti, ".msj", ac)
+    _ac_cli(x.mesaj, x.cikti, ".msj", lambda m, teslim: kanal_al(x.kanal, m, teslim, parola))
 
 
 def ana():

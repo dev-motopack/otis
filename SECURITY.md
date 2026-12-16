@@ -21,7 +21,7 @@ We will acknowledge your report, keep you informed, fix the problem in the open 
 
 ### Scope
 
-All design-level and implementation-level weaknesses are in scope. That includes the cryptographic constructions, key and state files, deletion of used values, crash recovery, the command-line tool, and the documentation's security claims. Known limitations listed in DESIGN.md (section 4 and the limits under sections 5 and 6) are not vulnerabilities in themselves, but better solutions to them are very welcome.
+All design-level and implementation-level weaknesses are in scope. That includes the cryptographic constructions, key and state files, deletion of used values, crash recovery, the command-line tool, and the documentation's security claims. Known limitations listed in DESIGN.md (section 4 and the limits under sections 5, 6 and 7) are not vulnerabilities in themselves, but better solutions to them are very welcome.
 
 ### Supported versions
 
@@ -46,7 +46,7 @@ Bildirimini aldığımızı sana bildiririz, seni süreç boyunca bilgilendiriri
 
 ### Kapsam
 
-Tasarım ve uygulama düzeyindeki tüm zayıflıklar kapsamdadır: kriptografik yapılar, anahtar ve durum dosyaları, kullanılan değerlerin silinmesi, kesinti kurtarma, komut satırı aracı ve belgelerdeki güvenlik iddiaları. TASARIM.md'de listelenen bilinen sınırlar (4. bölüm ile 5. ve 6. bölümlerin altındaki sınırlar) tek başına açık sayılmaz; ama bunlara daha iyi çözümler her zaman memnuniyetle karşılanır.
+Tasarım ve uygulama düzeyindeki tüm zayıflıklar kapsamdadır: kriptografik yapılar, anahtar ve durum dosyaları, kullanılan değerlerin silinmesi, kesinti kurtarma, komut satırı aracı ve belgelerdeki güvenlik iddiaları. TASARIM.md'de listelenen bilinen sınırlar (4. bölüm ile 5., 6. ve 7. bölümlerin altındaki sınırlar) tek başına açık sayılmaz; ama bunlara daha iyi çözümler her zaman memnuniyetle karşılanır.
 
 ### Desteklenen sürümler
 

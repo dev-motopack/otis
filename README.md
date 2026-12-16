@@ -39,6 +39,7 @@ python otis.py izle my.key --saniye 5           # watch the counter jump in secr
 - If you lose the key, the boxes cannot be opened. There is no recovery, no master key, no reset.
 - Keep every copy of a box inside the vault when you rotate. A copy left outside stays at an old step and becomes unopenable.
 - When both devices rotate the same vault, both can always open every box.
+- Do not keep key, channel or pad files in folders with version history (OneDrive, Google Drive, Dropbox) or in backups: an old copy brings deleted values back. The two devices are the backup.
 
 ## True one-time pad mode
 
