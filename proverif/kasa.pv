@@ -1,0 +1,69 @@
+(* OTIS kasa kipi — ProVerif modeli (Dolev-Yao).
+   Kutu: gövde rastgele içerik anahtarı CK ile bir kez kilitlenir; CK kapakta,
+   adımın değeri V = h(yaprak, (deger, konum)) ile sarılır. Ağaç: kök R,
+   C0 = h(R,sol), C1 = h(R,sag), L0 = h(C0,sol) (adım 0), L1 = h(C0,sag) (adım 1).
+   Kutu adım 0'da kilitlenir, eski kopyası saldırgana gider (ör. bulut yedeği),
+   sonra kapak adım 1'e döndürülür ve L0 silinir. Faz 1'de anahtarın güncel
+   durumu {L1, C1} ele geçer.
+
+   Kutu A: güncel kopyası ele geçmez (ör. kasadan silindi). İleri gizlilik:
+           eski kopya + güncel anahtar ile d_a açılamamalı.
+   Kutu B: güncel kopyası da ele geçer. Güncel kopya + güncel anahtar açar;
+           beklenen sonuç, modelin boş olmadığını gösterir.
+   Bütünlük: açılan her içerik gerçekten kilitlenmiş olmalı.
+
+   BEKLENEN: true false true *)
+
+free c: channel.
+type key.
+
+fun h(key, bitstring): key.
+fun senc(bitstring, key): bitstring.
+reduc forall m: bitstring, k: key; sdec(senc(m, k), k) = m.
+fun kwrap(key, key): bitstring.
+reduc forall x: key, k: key; kunwrap(kwrap(x, k), k) = x.
+fun mac(key, bitstring): bitstring.
+
+const sol, sag, deger, kapak_s, kapak_m, govde_s, govde_m: bitstring.
+free q0, q1: bitstring.                                (* adım 0 ve 1'in konumları, açıkta *)
+free d_a, d_b: bitstring [private].
+
+event Kilitledi(bitstring).
+event Acildi(bitstring).
+
+query attacker(d_a).
+query attacker(d_b).
+query d: bitstring; event(Acildi(d)) ==> event(Kilitledi(d)).
+
+let Kapak(L: key, q: bitstring, ck: key, gm: bitstring) =
+  new n: bitstring;
+  let v = h(L, (deger, q)) in
+  let k = (q, n, kwrap(ck, h(v, (kapak_s, n)))) in
+  out(c, (k, mac(h(v, (kapak_m, n)), (k, gm)))).
+
+let Kutu(L0: key, L1: key, d: bitstring, guncel_sizar: bool) =
+  new ck: key;
+  let g = senc(d, h(ck, govde_s)) in
+  let gm = mac(h(ck, govde_m), g) in
+  event Kilitledi(d);
+  out(c, (g, gm));                                     (* gövde: hiç değişmez *)
+  (   Kapak(L0, q0, ck, gm)                            (* eski kapak: saldırganda *)
+    | if guncel_sizar = true then Kapak(L1, q1, ck, gm) ).   (* güncel kapak *)
+
+let Ac(L: key, q: bitstring) =
+  in(c, ((=q, n: bitstring, w: bitstring), t: bitstring));
+  in(c, (g: bitstring, gm: bitstring));
+  let v = h(L, (deger, q)) in
+  if t = mac(h(v, (kapak_m, n)), ((q, n, w), gm)) then
+  let ck = kunwrap(w, h(v, (kapak_s, n))) in
+  if gm = mac(h(ck, govde_m), g) then
+  let d = sdec(g, h(ck, govde_s)) in
+  event Acildi(d).
+
+process
+  new R: key;
+  let C0 = h(R, sol) in let C1 = h(R, sag) in
+  let L0 = h(C0, sol) in let L1 = h(C0, sag) in
+  (   Kutu(L0, L1, d_a, false) | Kutu(L0, L1, d_b, true)
+    | Ac(L0, q0) | Ac(L1, q1)
+    | (phase 1; out(c, (L1, C1))) )

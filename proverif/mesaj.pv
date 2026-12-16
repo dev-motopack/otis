@@ -1,0 +1,57 @@
+(* OTIS mesaj kipi — ProVerif modeli (Dolev-Yao: ağ tamamen saldırganın elinde).
+   HMAC-SHA512 tek yönlü bir fonksiyon (rastgele kahin) olarak modellenir.
+   Her kanalın tek yönlü ağacı: kök R, çocuklar C0 = h(R,sol), C1 = h(R,sag),
+   yapraklar L00 = h(C0,sol), L01 = h(C0,sag). Mesaj 1 L00'ı, mesaj 2 L01'i kullanır.
+
+   Kanal X: iki mesaj da açıldı; iki taraf da L00 ve L01'i sildi, durum = {C1}.
+            Faz 1'de bu durum ele geçer. İleri gizlilik: m1x ve m2x gizli kalmalı.
+   Kanal Y: yalnızca mesaj 2 açıldı; mesaj 1 yolda (saldırgan tuttu).
+            Alıcının durumu = {L00, C1}; faz 1'de ele geçer.
+            TASARIM.md'de belgelenen sınır: m1y açığa çıkmalı (beklenen saldırı).
+            Bu sonuç aynı zamanda modelin boş olmadığını gösterir.
+
+   BEKLENEN: true true false true true *)
+
+free c: channel.
+type key.
+
+fun h(key, bitstring): key.
+fun senc(bitstring, key): bitstring.
+reduc forall m: bitstring, k: key; sdec(senc(m, k), k) = m.
+fun mac(key, bitstring): bitstring.
+
+const sol, sag, deger, sifre, muhur: bitstring.
+free p1x, p2x, p1y, p2y: bitstring.                    (* konumlar açıkta *)
+free m1x, m2x, m1y, m2y: bitstring [private].
+
+event Gonderdi(bitstring).
+event Aldi(bitstring).
+
+query attacker(m1x).
+query attacker(m2x).
+query attacker(m1y).
+query attacker(m2y).
+query m: bitstring; inj-event(Aldi(m)) ==> inj-event(Gonderdi(m)).
+
+let Gonder(L: key, p: bitstring, m: bitstring) =
+  let v = h(L, (deger, p)) in
+  let sif = senc(m, h(v, sifre)) in
+  event Gonderdi(m);
+  out(c, (p, sif, mac(h(v, muhur), (p, sif)))).
+
+let Al(L: key, p: bitstring) =
+  in(c, (=p, x: bitstring, t: bitstring));
+  let v = h(L, (deger, p)) in
+  if t = mac(h(v, muhur), (p, x)) then
+  let m = sdec(x, h(v, sifre)) in
+  event Aldi(m).
+
+process
+  new RX: key; new RY: key;
+  let C0x = h(RX, sol) in let C1x = h(RX, sag) in
+  let C0y = h(RY, sol) in let C1y = h(RY, sag) in
+  (   Gonder(h(C0x, sol), p1x, m1x) | Gonder(h(C0x, sag), p2x, m2x)
+    | Al(h(C0x, sol), p1x)          | Al(h(C0x, sag), p2x)
+    | Gonder(h(C0y, sol), p1y, m1y) | Gonder(h(C0y, sag), p2y, m2y)
+    | Al(h(C0y, sag), p2y)
+    | (phase 1; out(c, (C1x, h(C0y, sol), C1y))) )
