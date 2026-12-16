@@ -10,3 +10,4 @@
 *.otp
 *.msj
 __pycache__/
+target/
