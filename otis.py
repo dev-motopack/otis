@@ -37,7 +37,7 @@ import secrets
 import sys
 import time
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 HZ = 2048
 DERINLIK = 128                      # ağaç: 2^128 adım ≈ 5,3 × 10^27 yıl
 UZAY_BIT = 256                      # varyasyon uzayı: 2^256 konum
