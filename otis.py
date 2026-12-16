@@ -216,21 +216,31 @@ def _dosya_yaz(yol, tur, kimlik, gizli, parola=None, yeni_dosya=False):
     _degistir(gecici, yol)
 
 
+@contextlib.contextmanager
+def _bozuksa(yol):
+    """Bozuk bir dosyanın her türlü ayrıştırma hatasını düzgün bir OtisHatasi'na çevirir."""
+    try:
+        yield
+    except (ValueError, KeyError, TypeError, AttributeError, IndexError) as e:
+        raise OtisHatasi(f"{yol} bozuk ya da bir OTIS dosyası değil.") from e
+
+
 def _dosya_oku(yol, tur, parola=None):
     """Döner: (gizli içerik, kayıtlı kimlik)."""
-    with open(yol, encoding="utf-8") as f:
-        kayit = json.load(f)
-    if kayit.get("tur") != tur:
-        raise OtisHatasi(f"Bu dosya bir '{tur}' değil.")
-    ham = base64.b64decode(kayit["gizli"])
-    if "tuz" in kayit:
-        if parola is None:
-            raise OtisHatasi("Bu dosya parola korumalı.")
-        kk = _parola_anahtari(parola, bytes.fromhex(kayit["tuz"]), kayit["scrypt_n"])
-        if not hmac.compare_digest(_h(kk[64:], ham), bytes.fromhex(kayit["muhur"])):
-            raise OtisHatasi("Parola yanlış ya da dosya bozuk.")
-        ham = _xor(ham, _akis(kk[:64], 0, len(ham)))
-    return json.loads(ham), kayit["kimlik"]
+    with _bozuksa(yol):
+        with open(yol, encoding="utf-8") as f:
+            kayit = json.load(f)
+        if kayit.get("tur") != tur:
+            raise OtisHatasi(f"Bu dosya bir '{tur}' değil.")
+        ham = base64.b64decode(kayit["gizli"], validate=True)
+        if "tuz" in kayit:
+            if parola is None:
+                raise OtisHatasi("Bu dosya parola korumalı.")
+            kk = _parola_anahtari(parola, bytes.fromhex(kayit["tuz"]), kayit["scrypt_n"])
+            if not hmac.compare_digest(_h(kk[64:], ham), bytes.fromhex(kayit["muhur"])):
+                raise OtisHatasi("Parola yanlış ya da dosya bozuk.")
+            ham = _xor(ham, _akis(kk[:64], 0, len(ham)))
+        return json.loads(ham), kayit["kimlik"]
 
 
 class Anahtar:
@@ -294,8 +304,9 @@ class Anahtar:
     @classmethod
     def yukle(cls, yol, parola=None):
         g, kimlik = _dosya_oku(yol, ANAHTAR_TURU, parola)
-        a = cls(bytes.fromhex(g["sira"]), g["dogum_ns"], g["adim"],
-                bytes.fromhex(g["yaprak"]), _ortu_coz(g["ortu"]))
+        with _bozuksa(yol):
+            a = cls(bytes.fromhex(g["sira"]), g["dogum_ns"], g["adim"],
+                    bytes.fromhex(g["yaprak"]), _ortu_coz(g["ortu"]))
         if a.kimlik.hex() != kimlik:
             raise OtisHatasi("Anahtar dosyası bozuk (kimlik tutmuyor).")
         return a
@@ -378,7 +389,8 @@ class Kanal:
     @classmethod
     def yukle(cls, yol, parola=None):
         g, kimlik = _dosya_oku(yol, KANAL_TURU, parola)
-        k = cls(bytes.fromhex(g["sira"]), g["yon"], _ortu_coz(g["gonder"]), _ortu_coz(g["al"]))
+        with _bozuksa(yol):
+            k = cls(bytes.fromhex(g["sira"]), g["yon"], _ortu_coz(g["gonder"]), _ortu_coz(g["al"]))
         if k.kimlik.hex() != kimlik:
             raise OtisHatasi("Kanal dosyası bozuk (kimlik tutmuyor).")
         return k
@@ -921,6 +933,8 @@ def ana():
         x.f(x)
     except OtisHatasi as e:
         sys.exit(f"HATA: {e}")
+    except OSError as e:
+        sys.exit(f"HATA: {e.strerror}: {e.filename}")
 
 
 if __name__ == "__main__":

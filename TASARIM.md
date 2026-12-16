@@ -126,6 +126,10 @@ Matematik doğru olsa bile uygulama hataları bir sistemi kırabilir. Aşağıda
 
 `test_vektorleri.json` dosyasındaki konum ve değer, uygulama kodu kullanılmadan yalnızca `hmac` ile yeniden hesaplanarak doğrulandı.
 
+**İkinci uygulama (`otis-rs/`).** Açma tarafının Rust ile yazılmış bir uygulaması; Python kodu kullanılmadan bu belgeden yazıldı. `capraz_test.py` testinde Python şunları kilitler: 7 farklı boyutta kutu (parolalı ve parolasız, 40 yıllık döndürmeden önce ve sonra), sırasız gelen kanal mesajları ve OTP mesajları. Rust bunların her birini birebir açmak ve kurcalanmış olanları reddetmek zorundadır. Bu çalışma, Rust tarafının scrypt kütüphanesine parametre geçirme biçiminde bir hata buldu; protokolde değil.
+
+**Fuzz testi (`fuzz_otis.py`).** Geçerli kutular, mesajlar, OTP mesajları ve anahtar dosyaları rastgele bozulur. Kabul edilen tek sonuçlar düzgün bir ret ya da, girdi değişmediyse, birebir özgün içeriktir. İlk tur, bozuk bir anahtar ya da kanal dosyasının düzgün bir hata yerine Python hata dökümüyle çöktüğünü buldu; bu düzeltildi. Ardından 200.000 deneme (6.000'i Rust uygulamasına da verildi) hiç bulgu çıkarmadı. 20.000 denemelik bir tur otomatik denetimlerin parçasıdır.
+
 ## Kaynaklar
 
 - Shannon, C. E. (1949). Communication Theory of Secrecy Systems. *Bell System Technical Journal*, 28(4).

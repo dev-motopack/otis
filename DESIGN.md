@@ -125,6 +125,10 @@ Correct mathematics can still be broken by implementation mistakes. The measures
 
 The position and value in `test_vektorleri.json` were verified by recomputing them with nothing but `hmac`, without using the implementation's code.
 
+**Second implementation (`otis-rs/`).** A Rust implementation of the opening side, written from this document without reusing the Python code. `capraz_test.py` has Python lock boxes of 7 sizes (with and without a password, before and after a 40-year rotation), channel messages out of order and one-time pad messages; Rust must open every one of them byte for byte and reject tampered ones. Writing it found a bug in how the Rust side passed parameters to its scrypt library, not in the protocol.
+
+**Fuzzing (`fuzz_otis.py`).** Valid boxes, messages, pad messages and key files are corrupted at random. The only acceptable outcomes are a clean rejection or, for an unchanged input, the exact original content. The first run found that a corrupted key or channel file crashed with a Python traceback instead of a clean error; this was fixed. Afterwards, 200,000 attempts (6,000 also given to the Rust implementation) produced no findings. A run of 20,000 attempts is part of the automatic checks.
+
 ## References
 
 - Shannon, C. E. (1949). Communication Theory of Secrecy Systems. *Bell System Technical Journal*, 28(4).

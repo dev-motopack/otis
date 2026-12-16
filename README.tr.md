@@ -61,10 +61,15 @@ python otis.py al B.kanal "<mesaj>"              # yalnızca bir kez açılır, 
 ## Kendin doğrula
 
 ```sh
-python test_otis.py
+python test_otis.py                                    # 24 test
+cargo build --release --manifest-path otis-rs/Cargo.toml
+python capraz_test.py otis-rs/target/release/otis-dogrula          # çapraz uygulama testi
+python fuzz_otis.py 20000 otis-rs/target/release/otis-dogrula      # bozuk girdilerle fuzz testi
 ```
 
-Testler her değişiklikte Windows, macOS ve Linux'ta otomatik olarak çalışır (Actions sekmesine bak). `test_vektorleri.json` sabit test vektörlerini içerir. Bu vektörler yalnızca `hmac` ve `hashlib` ile yeniden hesaplanabilir; böylece herkes başka bir dilde uyumlu bir uygulama yazabilir.
+- **İkinci uygulama.** `otis-rs/` klasöründe Rust ile yazılmış ikinci bir uygulama var. Python kodu kullanılmadan, yalnızca [TASARIM.md](TASARIM.md) dosyasındaki tanımdan yazıldı. Test vektörlerini birebir üretir ve Python sürümünün oluşturduğu her kutuyu, kanal mesajını ve OTP mesajını açar; parolalı dosyalar ve 40 yıl ileriye döndürülmüş kutular da dahil. İki uygulama da aynı projeden çıktığı için bağımsızlıkları sınırlıdır; başkalarının yazacağı uygulamalar memnuniyetle karşılanır.
+- **Fuzz testi.** `fuzz_otis.py`, OTIS'e bozulmuş kutular, mesajlar ve anahtar dosyaları verir: bit çevirme, kırpma, parça aktarma, başlık alanlarında uç değerler, rastgele baytlar. Kabul edilen tek sonuçlar düzgün bir ret ya da, girdi değişmediyse, birebir özgün içeriktir. 200.000 denemede, bunların 6.000'i Rust uygulamasına da verilerek, hiç bulgu çıkmadı.
+- Bunların hepsi her değişiklikte Windows, macOS ve Linux'ta otomatik olarak çalışır (Actions sekmesine bak). `test_vektorleri.json` dosyasındaki sabit test vektörleri yalnızca `hmac` ve `hashlib` ile yeniden hesaplanabilir.
 
 ## Katkı
 

@@ -62,10 +62,15 @@ python otis.py al B.kanal "<message>"            # opens exactly once, even if m
 ## Verify it yourself
 
 ```sh
-python test_otis.py
+python test_otis.py                                    # 24 tests
+cargo build --release --manifest-path otis-rs/Cargo.toml
+python capraz_test.py otis-rs/target/release/otis-dogrula          # cross-implementation test
+python fuzz_otis.py 20000 otis-rs/target/release/otis-dogrula      # fuzzing with malformed inputs
 ```
 
-The tests run automatically on Windows, macOS and Linux for every change (see the Actions tab). `test_vektorleri.json` holds fixed test vectors; they can be recomputed with nothing but `hmac` and `hashlib`, so anyone can write a compatible implementation in another language.
+- **Second implementation.** `otis-rs/` is a second implementation in Rust, written from [DESIGN.md](DESIGN.md) alone without reusing the Python code. It reproduces the test vectors and opens every box, channel message and one-time pad message that the Python version creates, including password-protected files and boxes rotated 40 years ahead. Both implementations come from the same project, so their independence is limited; implementations by other people are very welcome.
+- **Fuzzing.** `fuzz_otis.py` feeds OTIS corrupted boxes, messages and key files (bit flips, truncation, splicing, extreme header values, random bytes). The only acceptable outcomes are a clean rejection or, for an unchanged input, the exact original content. In 200,000 attempts, with 6,000 of them also given to the Rust implementation, there were no findings.
+- All of this runs automatically on Windows, macOS and Linux for every change (see the Actions tab). `test_vektorleri.json` holds fixed test vectors that can be recomputed with nothing but `hmac` and `hashlib`.
 
 ## Contributing
 
