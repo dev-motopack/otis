@@ -14,7 +14,7 @@
 //!   otis-dogrula otp    <ped>      <mesaj.otp>
 
 use base64::Engine;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use num_bigint::BigUint;
 use serde_json::Value;
 use sha2::Sha512;
@@ -27,7 +27,7 @@ type Sonuc<T> = Result<T, String>;
 // Temel yapı taşları
 // ---------------------------------------------------------------------------
 fn h(anahtar: &[u8], veri: &[&[u8]]) -> [u8; 64] {
-    let mut m = <Hmac<Sha512> as Mac>::new_from_slice(anahtar).expect("HMAC her uzunlukta anahtar kabul eder");
+    let mut m = <Hmac<Sha512> as KeyInit>::new_from_slice(anahtar).expect("HMAC her uzunlukta anahtar kabul eder");
     for parca in veri {
         m.update(parca);
     }
@@ -163,8 +163,8 @@ fn dosya_oku(yol: &str, tur: &str) -> Sonuc<Value> {
     if let Some(tuz) = kayit["tuz"].as_str() {
         let parola = std::env::var("OTIS_PAROLA").map_err(|_| "dosya parolalı; OTIS_PAROLA gerekli")?;
         let n = kayit["scrypt_n"].as_u64().ok_or("scrypt_n yok")? as u8;
-        let mut kk = [0u8; 128]; // çıktı uzunluğu bu arabellekten gelir; Params'taki 64 yalnızca PHC biçimi içindir
-        scrypt::scrypt(parola.as_bytes(), &hex(tuz)?, &scrypt::Params::new(n, 8, 1, 64).map_err(|e| e.to_string())?, &mut kk)
+        let mut kk = [0u8; 128]; // çıktı uzunluğu bu arabellekten gelir
+        scrypt::scrypt(parola.as_bytes(), &hex(tuz)?, &scrypt::Params::new(n, 8, 1).map_err(|e| e.to_string())?, &mut kk)
             .map_err(|e| e.to_string())?;
         if !esit(&h(&kk[64..], &[&ham]), &hex(kayit["muhur"].as_str().ok_or("mühür yok")?)?) {
             return Err("parola yanlış ya da dosya bozuk".into());
