@@ -13,6 +13,8 @@ import tempfile
 
 import otis as sk
 
+sys.stdout.reconfigure(encoding="utf-8")      # Windows konsolunda da Türkçe çıktı
+
 RS = os.path.abspath(sys.argv[1])
 BURASI = os.path.dirname(os.path.abspath(__file__))
 GUN = 86400 * sk.HZ
