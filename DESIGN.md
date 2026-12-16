@@ -115,7 +115,7 @@ Correct mathematics can still be broken by implementation mistakes. The measures
 1. *Metadata:* Encrypted content cannot be read, but its size is visible. One-time pad messages carry their pad offset in the clear, which reveals the order of messages in one direction. Vault boxes show which key they belong to.
 2. *Backups and cloud history:* An old copy of a key, channel or pad file brings deleted values back, and forward secrecy is lost for that copy. Do not keep these files in folders with version history such as OneDrive, Google Drive or Dropbox, or in backups. The two devices are the backup.
 3. *No post-compromise recovery:* If a key file is stolen, later boxes and messages can also be read until a new key is created. If you suspect compromise, create a new key, channel or pad.
-4. *Memory:* Python cannot reliably erase secrets from memory; the swap or hibernation file may write them to disk. Full-disk encryption reduces this risk.
+4. *Memory:* Python cannot reliably erase secrets from memory; the swap or hibernation file may write them to disk. The Rust program erases secrets as soon as they are no longer needed, but the operating system may already have copied them. Full-disk encryption reduces this risk.
 
 ## 8. Verification
 
@@ -128,7 +128,7 @@ Correct mathematics can still be broken by implementation mistakes. The measures
 
 The position and value in `test_vektorleri.json` were verified by recomputing them with nothing but `hmac`, without using the implementation's code.
 
-**Second implementation (`otis-rs/`).** A Rust implementation of the opening side, written from this document without reusing the Python code. `capraz_test.py` has Python lock boxes of 7 sizes (with and without a password, before and after a 40-year rotation), channel messages out of order and one-time pad messages; Rust must open every one of them byte for byte and reject tampered ones. Writing it found a bug in how the Rust side passed parameters to its scrypt library, not in the protocol.
+**Second implementation (`otis-rs/`).** A complete Rust implementation with the same commands and file formats, written from this document without reusing the Python code. It keeps every secret in memory that is erased when it goes out of scope (`zeroize`) and compares tags in constant time. `capraz_test.py` runs on Windows, macOS and Linux in both directions: Python locks boxes of 7 sizes (with and without a password, before and after a 40-year rotation), channel messages out of order and one-time pad messages, and Rust must open every one of them byte for byte and reject tampered ones; Rust creates keys, boxes, rotations, channels and pads, and Python must open everything; a rotation Python leaves unfinished is completed by Rust; Python and Rust processes sending on the same channel at the same moment must never use the same leaf; and both compute the same fingerprints. Writing the first, opening-only version found a bug in how the Rust side passed parameters to its scrypt library, not in the protocol.
 
 **Third implementation (`docs/otis-cekirdek.js`).** The vault mode in plain JavaScript with no dependencies, including its own SHA-512, used by the live demo page. `docs/test-cekirdek.js` checks its SHA-512 and HMAC against Node's built-in implementation, reproduces the test vectors, and has JavaScript open boxes locked by Python and Python open boxes locked by JavaScript. The demo creates a fresh key in the visitor's browser, sends nothing over the network and is meant for showing how OTIS works, not for protecting real secrets.
 

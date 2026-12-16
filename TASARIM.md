@@ -116,7 +116,7 @@ Matematik doğru olsa bile uygulama hataları bir sistemi kırabilir. Aşağıda
 1. *Üst veri:* Şifreli içerik okunamaz, ama boyutu görünür. OTP mesajları kendi ped konumunu açıkta taşır; bu, bir yöndeki mesajların sırasını ele verir. Kasa kutuları hangi anahtara ait olduklarını gösterir.
 2. *Yedekler ve bulut geçmişi:* Anahtar, kanal ya da ped dosyasının eski bir kopyası, silinmiş değerleri geri getirir; ileri gizlilik o kopya için ortadan kalkar. Bu dosyaları OneDrive, Google Drive ya da Dropbox gibi sürüm geçmişi tutan klasörlerde ve yedeklerde saklama. Yedek, iki cihazın kendisidir.
 3. *Ele geçirilmeden sonra iyileşme yok:* Bir anahtar dosyası çalınırsa, yeni bir anahtar oluşturulana kadar sonraki kutular ve mesajlar da açılabilir. Şüphe varsa yeni bir anahtar, kanal ya da ped oluştur.
-4. *Bellek:* Python, sırları bellekten güvenilir biçimde silemez; takas dosyası ya da hazırda bekletme dosyası onları diske yazabilir. Tam disk şifrelemesi bu riski azaltır.
+4. *Bellek:* Python, sırları bellekten güvenilir biçimde silemez; takas dosyası ya da hazırda bekletme dosyası onları diske yazabilir. Rust programı sırları işi biter bitmez siler, ama işletim sistemi onları önceden kopyalamış olabilir. Tam disk şifrelemesi bu riski azaltır.
 
 ## 8. Doğrulama
 
@@ -129,7 +129,7 @@ Matematik doğru olsa bile uygulama hataları bir sistemi kırabilir. Aşağıda
 
 `test_vektorleri.json` dosyasındaki konum ve değer, uygulama kodu kullanılmadan yalnızca `hmac` ile yeniden hesaplanarak doğrulandı.
 
-**İkinci uygulama (`otis-rs/`).** Açma tarafının Rust ile yazılmış bir uygulaması; Python kodu kullanılmadan bu belgeden yazıldı. `capraz_test.py` testinde Python şunları kilitler: 7 farklı boyutta kutu (parolalı ve parolasız, 40 yıllık döndürmeden önce ve sonra), sırasız gelen kanal mesajları ve OTP mesajları. Rust bunların her birini birebir açmak ve kurcalanmış olanları reddetmek zorundadır. Bu çalışma, Rust tarafının scrypt kütüphanesine parametre geçirme biçiminde bir hata buldu; protokolde değil.
+**İkinci uygulama (`otis-rs/`).** Aynı komutlara ve dosya biçimlerine sahip, Rust ile yazılmış tam bir uygulama; Python kodu kullanılmadan bu belgeden yazıldı. Her sırrı, kapsam dışına çıkınca silinen bellekte tutar (`zeroize`) ve mühürleri sabit sürede karşılaştırır. `capraz_test.py` Windows, macOS ve Linux'ta iki yönde çalışır: Python 7 farklı boyutta kutu (parolalı ve parolasız, 40 yıllık döndürmeden önce ve sonra), sırasız gelen kanal mesajları ve OTP mesajları kilitler; Rust her birini birebir açmak ve kurcalanmış olanları reddetmek zorundadır. Rust anahtar, kutu, döndürme, kanal ve ped oluşturur; Python hepsini açmak zorundadır. Python'un yarıda bıraktığı döndürmeyi Rust tamamlar; aynı kanaldan aynı anda gönderen Python ve Rust işlemleri asla aynı yaprağı kullanmamalıdır; iki taraf da aynı parmak izlerini hesaplar. İlk, yalnızca açan sürümün yazılması, Rust tarafının scrypt kütüphanesine parametre geçirme biçiminde bir hata buldu; protokolde değil.
 
 **Üçüncü uygulama (`docs/otis-cekirdek.js`).** Kasa kipinin bağımlılıksız, düz JavaScript ile yazılmış hali; kendi SHA-512'si de dahil. Canlı tanıtım sayfası bunu kullanır. `docs/test-cekirdek.js`, SHA-512 ve HMAC sonuçlarını Node'un kendi uygulamasıyla karşılaştırır, test vektörlerini birebir üretir ve iki yönü de dener: Python'un kilitlediği kutuyu JavaScript açar, JavaScript'in kilitlediğini Python açar. Tanıtım sayfası anahtarı ziyaretçinin tarayıcısında yeni oluşturur, ağa hiçbir şey göndermez; OTIS'in nasıl çalıştığını göstermek içindir, gerçek sırları korumak için değil.
 
