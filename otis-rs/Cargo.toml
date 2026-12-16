@@ -1,12 +1,19 @@
 [package]
-name = "otis-dogrula"
+name = "otis-rs"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
 base64 = "0.23"
-hmac = "0.13"
+getrandom = "0.4.4"
+hmac = { version = "0.13", features = ["zeroize"] }
 num-bigint = "0.5"
+rpassword = "7.5.5"
 scrypt = { version = "0.12", default-features = false }
+serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1"
-sha2 = "0.11"
+sha2 = { version = "0.11", features = ["zeroize"] }
+zeroize = { version = "1.9.2", features = ["serde", "zeroize_derive"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Globalization"] }
