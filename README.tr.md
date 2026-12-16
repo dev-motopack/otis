@@ -22,7 +22,7 @@ OTIS, tek bir sırrı paylaşan iki cihaz için ücretsiz ve açık kaynak bir �
 
 ## Gereksinimler
 
-Python 3.8 ya da üstü. Başka hiçbir paket gerekmez: OTIS yalnızca Python'un standart kütüphanesini kullanır, böylece aynı kod onlarca yıl sonra da çalıştırılabilir. Windows'ta `python` yerine `py` yazabilirsin.
+Python 3.8 ya da üstü. Başka hiçbir paket gerekmez: OTIS yalnızca Python'un standart kütüphanesini kullanır, böylece aynı kod onlarca yıl sonra da çalıştırılabilir. Windows'ta `python` yerine `py` yazabilirsin. Komut satırı Türkçe ve İngilizce konuşur: dil, sistem dilini izler ya da `OTIS_LANG=tr` / `OTIS_LANG=en` ile seçilir. Her komutun Türkçe ve İngilizce adı vardır (`kilitle` = `lock`, `dondur` = `rotate`, …). Sürümü `python otis.py --version` gösterir.
 
 ## Kasa kipi
 
@@ -61,7 +61,7 @@ python otis.py al B.kanal "<mesaj>"              # yalnızca bir kez açılır, 
 ## Kendin doğrula
 
 ```sh
-python test_otis.py                                    # 24 test
+python test_otis.py                                    # 25 test
 cargo build --release --manifest-path otis-rs/Cargo.toml
 python capraz_test.py otis-rs/target/release/otis-dogrula          # çapraz uygulama testi
 python fuzz_otis.py 20000 otis-rs/target/release/otis-dogrula      # bozuk girdilerle fuzz testi

@@ -7,6 +7,7 @@ import os
 import secrets
 import shutil
 import stat
+import subprocess
 import threading
 import time
 import sys
@@ -364,6 +365,23 @@ class UygulamaGuvenligi(unittest.TestCase):
         self.assertNotIn(a.kimlik, m1)
         self.assertEqual(m1[:8], m2[:8])                                        # yalnızca biçim etiketi ortak
         self.assertNotEqual(m1[8:40], m2[8:40])
+
+
+class KomutSatiri(unittest.TestCase):
+    """Komut satırı iki dilde de gerçek bir işlem olarak çalışır."""
+
+    def test_turkce_ve_ingilizce(self):
+        otis = os.path.join(os.path.dirname(os.path.abspath(__file__)), "otis.py")
+        with tempfile.TemporaryDirectory() as d:
+            def calistir(dil, *arg):
+                c = subprocess.run([sys.executable, "-B", otis, *arg], cwd=d, capture_output=True,
+                                   text=True, encoding="utf-8", env=dict(os.environ, OTIS_LANG=dil, PYTHONIOENCODING="utf-8"))
+                self.assertEqual(c.returncode, 0, c.stderr)
+                return c.stdout
+            self.assertIn("Key created", calistir("en", "key", "k.key"))
+            self.assertIn("Fingerprint", calistir("en", "status", "k.key"))
+            self.assertIn("Kimlik", calistir("tr", "durum", "k.key"))
+            self.assertEqual(calistir("en", "--version").strip(), f"otis {sk.__version__}")
 
 
 class TestVektorleri(unittest.TestCase):

@@ -118,11 +118,12 @@ Matematik doğru olsa bile uygulama hataları bir sistemi kırabilir. Aşağıda
 
 ## 8. Doğrulama
 
-`python test_otis.py` komutu 24 testi çalıştırır.
+`python test_otis.py` komutu 25 testi çalıştırır.
 - *Kasa kipi:* permütasyonun tersinirliği ve tekrarsızlığı, sırasız atlama, ileri gizlilik, döndürme, iki cihaz ve 40 yıl, kasadan ayrılan kutu, kesinti kurtarma, yanlış anahtar ve kurcalama, parola, sabit test vektörleri.
 - *OTP kipi:* şifreli metnin birebir `mesaj ⊕ ped` olması, tek okuma ve iki tarafta silme, yönlerin hiç çakışmaması ve ped tükenince durma, kurcalama ve yanlış ped, ek entropi.
 - *Mesaj kipi:* iki yön, sırasız teslim ve tek açılma; kullanılan yaprakların iki tarafta da hesaplanamaması ve durumun küçük kalması; delmenin yalnızca tek yaprağı silmesi; kurcalama, başka kanal ve parolalı dosyadan yükleme.
 - *Uygulama güvenliği:* eşzamanlı gönderimde aynı değerin ve aynı ped baytının iki kez kullanılamaması (kilitsizken açığın oluştuğu da kanıtlanır), dosya izinleri ve scrypt parametresi, saat farkı, mesajların kanala bağlanamaması.
+- *Komut satırı:* Türkçe ve İngilizce olarak gerçek bir işlem şeklinde çalışır.
 
 `test_vektorleri.json` dosyasındaki konum ve değer, uygulama kodu kullanılmadan yalnızca `hmac` ile yeniden hesaplanarak doğrulandı.
 

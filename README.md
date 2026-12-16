@@ -23,17 +23,17 @@ OTIS is free, open-source encryption for two devices that share one secret. It w
 
 Python 3.8 or newer. No other packages: OTIS uses only the Python standard library, so the same code can still be run decades from now.
 
-The command-line interface and code comments are currently in Turkish. Command names are short Turkish words (`anahtar` = key, `kilitle` = lock, `ac` = open, `dondur` = rotate, `gonder` = send, `al` = receive).
+The command-line interface speaks English and Turkish. The language follows your system language, or set it with `OTIS_LANG=en` or `OTIS_LANG=tr`. Every command has an English and a Turkish name (`lock` = `kilitle`, `rotate` = `dondur`, …); code comments are in Turkish. `python otis.py --version` shows the version.
 
 ## Vault mode
 
 ```sh
-python otis.py anahtar my.key --parola          # create key (copy it to the second device now)
-python otis.py kilitle my.key vault/secret.pdf  # lock -> vault/secret.pdf.otis
-python otis.py dondur my.key vault              # rotate every lid to now, delete old values
-python otis.py ac my.key vault/secret.pdf.otis -o secret.pdf
-python otis.py durum my.key                     # key status and fingerprint
-python otis.py izle my.key --saniye 5           # watch the counter jump in secret order
+python otis.py key my.key --password           # create key (copy it to the second device now)
+python otis.py lock my.key vault/secret.pdf     # lock -> vault/secret.pdf.otis
+python otis.py rotate my.key vault              # rotate every lid to now, delete old values
+python otis.py open my.key vault/secret.pdf.otis -o secret.pdf
+python otis.py status my.key                    # key status and fingerprint
+python otis.py watch my.key --seconds 5         # watch the counter jump in secret order
 ```
 
 - If you lose the key, the boxes cannot be opened. There is no recovery, no master key, no reset.
@@ -44,25 +44,25 @@ python otis.py izle my.key --saniye 5           # watch the counter jump in secr
 ## True one-time pad mode
 
 ```sh
-python otis.py ped A.ped B.ped --boyut 1048576   # carry B.ped to the other device by hand, delete it here
-python otis.py otp-kilitle A.ped                 # type a message, get one line of text to send
-python otis.py otp-ac B.ped "<message>"          # opens exactly once
+python otis.py pad A.ped B.ped --size 1048576    # carry B.ped to the other device by hand, delete it here
+python otis.py pad-lock A.ped                    # type a message, get one line of text to send
+python otis.py pad-open B.ped "<message>"        # opens exactly once
 ```
 
-Each message can be opened only once; the pad bytes it used are erased on both devices. For a pad that is random without any assumption, add `--ek-entropi <file>` with output from a hardware random number generator or dice rolls.
+Each message can be opened only once; the pad bytes it used are erased on both devices. For a pad that is random without any assumption, add `--extra-entropy <file>` with output from a hardware random number generator or dice rolls.
 
 ## Message mode
 
 ```sh
-python otis.py kanal A.kanal B.kanal --parola    # carry B.kanal to the other device
-python otis.py gonder A.kanal                    # type a message, get one line of text to send
-python otis.py al B.kanal "<message>"            # opens exactly once, even if messages arrive out of order
+python otis.py channel A.kanal B.kanal --password  # carry B.kanal to the other device
+python otis.py send A.kanal                        # type a message, get one line of text to send
+python otis.py receive B.kanal "<message>"         # opens exactly once, even if messages arrive out of order
 ```
 
 ## Verify it yourself
 
 ```sh
-python test_otis.py                                    # 24 tests
+python test_otis.py                                    # 25 tests
 cargo build --release --manifest-path otis-rs/Cargo.toml
 python capraz_test.py otis-rs/target/release/otis-dogrula          # cross-implementation test
 python fuzz_otis.py 20000 otis-rs/target/release/otis-dogrula      # fuzzing with malformed inputs
