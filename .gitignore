@@ -11,3 +11,6 @@
 *.msj
 __pycache__/
 target/
+dist/
+build/
+*.egg-info/
