@@ -39,3 +39,20 @@ jobs:
           ocaml-compiler: "5"
       - run: opam install -y proverif
       - run: opam exec -- python3 proverif/kontrol.py
+  paket:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install build==1.6.1 twine==7.0.0
+      - name: Two builds in different folders must give the same wheel
+        run: |
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          python -m build
+          mkdir -p "$RUNNER_TEMP/ikinci" && cp otis.py pyproject.toml README.md LICENSE "$RUNNER_TEMP/ikinci/"
+          touch "$RUNNER_TEMP"/ikinci/*
+          (cd "$RUNNER_TEMP/ikinci" && python -m build --wheel -o "$RUNNER_TEMP/ikinci-dist")
+          cmp dist/*.whl "$RUNNER_TEMP"/ikinci-dist/*.whl
+          python -m twine check --strict dist/*
