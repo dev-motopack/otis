@@ -1,0 +1,116 @@
+# OTIS — Design and Security Rationale
+
+> **One Secret. Two Devices. Infinite Synchronization.**
+
+[Türkçe](TASARIM.md) · Format tag `OTIS\0\0\0\1` · Reference implementation: `otis.py` · Tests: `test_otis.py`
+
+OTIS has three modes:
+- **Vault mode** (sections 1–4): data of any size, kept for decades, with forward secrecy. Security rests on a single assumption, A1.
+- **True one-time pad mode** (section 5): small secrets such as passwords, codes or short notes. Secrecy and integrity rest on no computational assumption.
+- **Message mode** (section 6): offline messaging between two devices; unlimited messages, forward secrecy. Security rests on A1.
+
+## 1. Three layers
+
+| Layer | What it does | Property |
+|---|---|---|
+| Step counter `i` | Increases 2048 times per second | Only moves forward |
+| Secret permutation `p = π(i)` | Maps the step to a secret position in a space of 2²⁵⁶ variations | Jumps in no visible order, never repeats |
+| Forward-moving value state | One-way tree with 2¹²⁸ leaves; only the current leaf and the future are stored | The past is deleted and cannot be recomputed |
+
+Value of a step: `V(i) = HMAC-SHA512(leaf_i, "OTIS|deger|" ‖ π(i))`, 512 bits.
+
+**Secret permutation.** `π` is an 8-round Feistel network keyed with the order secret `P` (512 bits). The round function is HMAC-SHA512 and the half-width is 128 bits. Every step lands on exactly one position. Relative to the previous step, positions jump "backwards" about half of the time and "forwards" the other half. Whoever knows the secret maps a position back to its step with `π⁻¹`.
+
+**Forward-moving state.** The key file does not contain the root of the tree. It holds only the current leaf and at most 128 nodes that cover every later step. A node can derive only the leaves below it. So once the key moves to step `j` with `ilerle(j)`, no leaf before `j` can ever be computed again. Jumping to any step costs at most 128 HMAC evaluations.
+
+## 2. Box and turning lid
+
+```
+MAGIC 8 | key id 16 | box_id 32 | position p 32 | salt n 32 | wrapped CK 64 | lid tag 64 | body tag 64 | body …
+└──────────────────────────────────── 312-byte lid ────────────────────────────────────────────┘
+```
+
+- **Body:** The data is locked once with a random content key unique to the box (CK, 512 bits). Its pad is `HMAC(Ks, block no)` and its tag is `HMAC(Km, MAGIC ‖ box_id ‖ C)`. The body is never touched again.
+- **Lid:** CK is XORed with a 64-byte pad derived from `V(i)`. For CK this is a one-time pad in the strict sense. The lid tag covers every field of the lid and the body tag.
+- **Rotation (`dondur`):** Every lid in the vault is opened at its old step, rewrapped at the current step with a fresh salt, and then the key moves forward and deletes the old steps. Even for a 10 GB box only 312 bytes are written.
+- **Crash safety:** The order is: compute the new lids, write them to a journal, write them to the boxes, save the key, delete the journal. If the process stops before the key is saved, the old state is still in place and the next run finishes the job from the journal. No box is ever lost (`test_kesinti_sonrasi…`).
+- **Position visible, step hidden:** A box carries the position `p` instead of the step. An observer cannot tell when a box was locked, how much time passed between two boxes, or their order.
+
+## 3. Security rationale
+
+**Single assumption (A1):** HMAC-SHA512 with a random key is a pseudorandom function (PRF).
+
+1. **Permutation (PRP).** By the Luby–Rackoff theorem (1988), a Feistel network with PRF rounds is a strong pseudorandom permutation from 4 rounds on. OTIS uses 8. For the roughly 2⁴² steps used in 40 years, the distinguishing bound `q²/2¹²⁸ ≈ 2⁻⁴⁴` is negligible.
+2. **Forward secrecy.** The tree is a GGM construction (Goldreich–Goldwasser–Micali, 1986). Under A1, deleted leaves are indistinguishable from random to anyone who knows the stored nodes. This is the standard argument for forward-secure generators (Bellare–Yee, 2003). Consequence: whoever captures the key's current state cannot open an old copy of a box taken before the rotation (`test_dondurme…`).
+3. **Secrecy.** In a sequence of hybrid games, first `V(i)`, then the lid pad, then the body pad are replaced with truly random values. At that point both lid and body are one-time pads. The total difference is bounded by the sum of PRF advantages plus the salt-collision probability `q²/2²⁵⁷`.
+4. **Integrity.** There are two 512-bit tags (lid and body). A single flipped bit is detected; the chance of guessing a valid tag is 2⁻⁵¹² per attempt. Because the lid tag covers the body tag, a lid cannot be moved onto another box's body.
+5. **Brute force.** Finding the secrets classically takes 2⁵¹² trials. With a quantum computer (Grover) it takes about 2²⁵⁶ sequential steps; at 10⁹ steps per second that is ≈ 3.7 × 10⁶⁰ years.
+
+## 4. Honest limits
+
+1. **Assumption-based.** By Shannon's bound, security is not unconditional; it rests on A1.
+2. **Boxes must be in the vault.** Copies that are outside the vault during a rotation stay at the old step and cannot be opened once the key has moved on. This is exactly what forward secrecy means. Keep backups inside the vault, or add them before rotating.
+3. **One shared vault for two devices.** A device whose state is ahead of a box's step cannot open that box; a device that is behind always can. When both devices rotate the same vault, boxes always sit at the most recent step and both devices can open them (`test_iki_cihaz…`).
+4. **Traces on disk.** The old key state is replaced atomically, but SSDs may not physically erase the old block right away. Full-disk encryption (e.g. BitLocker) is recommended.
+5. **One value per rotation.** Each step's value wraps the lids in the vault once during that rotation (each lid with its own salt), and is then deleted.
+6. **Prototype.** Apart from tag comparison, the Python code is not hardened against side-channel attacks. No independent cryptographic review has taken place.
+
+## 5. True one-time pad mode
+
+**Pad.** A string of truly random bytes, loaded onto both devices once (an A file and a B file with the same content). A sends only from the first half, B only from the second half. So the two devices can never use the same byte, even without communicating (`test_yonler_cakismaz…`).
+
+**Message.** Each message consumes its own pad region: 132 bytes of tag key plus as many pad bytes as the message. The ciphertext is `C = message ⊕ pad`, the Vernam cipher exactly. The tag is a one-time polynomial MAC over the prime field 2⁵²¹ − 1 (Wegman–Carter, 1981).
+
+**Used values are deleted.** The sender zeroes the pad region in its own copy before the message leaves the device. The cursor moves past the region first, so even after a crash the region can never be chosen again. The receiver deletes the region in its copy after opening and delivering the message. As a result every message can be read **only once**; even if the pads are captured from both devices, messages already read cannot be opened.
+
+**Security (assumption-free).**
+1. *Secrecy:* Because the pad region is uniformly random and used once, by Shannon's theorem (1949) the ciphertext carries no information about the message. This holds against unlimited computing power, quantum computers included.
+2. *Integrity:* The tag key `(r, s)` is random and used once. For a message of L blocks the chance of forging a tag is at most `(L + 1) / (2⁵²¹ − 1)`. This also holds against unlimited computing power.
+
+**Honest limits.**
+1. *Source of randomness:* The pad comes from the operating system's cryptographic generator (BCryptGenRandom on Windows). It is seeded with hardware noise, but strictly speaking it is itself a computation. For a fully assumption-free pad, pass output from a hardware random number generator or dice rolls with `--ek-entropi`. The pad is XORed with it; if either source is truly random, the pad is truly random.
+2. *The pad runs out:* This is the price of needing no assumption (Shannon's bound). A 1 MiB pad carries about 524 KB of messages in each direction. When it is used up, the two devices need a new pad carried by hand.
+3. *Moving the pad:* Move the pad between devices only physically (USB stick, by hand). A pad sent over a network loses its assumption-free status.
+4. *Traces on disk:* As in vault mode, SSDs may not erase a zeroed block right away. Full-disk encryption is recommended.
+
+## 6. Message mode
+
+**Channel.** The `kanal` command produces two files, A and B. They contain the shared order secret `P` and a separate one-way tree for each direction (A→B and B→A). Each device keeps the remaining leaves of its own direction and the not-yet-opened leaves of the other direction. Because the directions are separate, the two devices can never use the same leaf.
+
+**Sending.** The sender takes the next unused step `i` in its direction, derives the leaf and deletes it at once. The message does not leave the device until the state is saved to disk; after a crash at worst one step is wasted, but no step is ever used twice. The step is hidden by the secret permutation (`p = π(2i + direction)`), so neither the order nor the number of messages can be read from them.
+
+```
+MAGIC 8 | channel id 16 | position p 32 | C | tag 64
+V = HMAC(leaf_i, "OTIS|mesaj-deger|" ‖ p)     C = message ⊕ HMAC(Ks, block no)     tag = HMAC(Km, header ‖ C)
+```
+
+**Receiving.** The receiver finds the step and direction with `π⁻¹(p)`, derives the leaf, checks the tag and opens the message. It then deletes **only that leaf** from the tree (puncturing). Late or out-of-order messages can therefore still be opened, while an opened message can never be opened again: its leaf is gone and cannot be recomputed from the remaining nodes.
+
+**Security.**
+1. *Secrecy and integrity:* Same argument as for vault mode. Under A1 every leaf is indistinguishable from random; when pad and tag key are random, encryption becomes a one-time pad.
+2. *Forward secrecy:* The leaf of every sent and opened message is deleted on both devices. Even if one of them is captured today, messages opened before that cannot be opened (puncturing in a GGM tree; Bellare–Yee 2003, Green–Miers 2015).
+3. *Replay:* The same message sent a second time is rejected.
+
+**Honest limits.**
+1. *Messages not yet arrived:* The leaves of messages still in transit or lost are kept on the receiving side in case they arrive late. If the receiving device is captured, those messages can be opened. This is the price of allowing out-of-order delivery.
+2. *Carrier:* A carrier such as WhatsApp, email or a USB stick moves the message. It can neither read nor alter the content, but it can delay or drop the message, and it sees who the message goes to.
+3. *State size:* With in-order delivery each side keeps at most 128 nodes. Every lost message adds at most 128 more nodes on the receiving side.
+
+## 7. Verification
+
+`python test_otis.py` runs 19 tests.
+- *Vault mode:* invertibility and non-repetition of the permutation, out-of-order jumps, forward secrecy, rotation, two devices and 40 years, a box left outside the vault, crash recovery, wrong key and tampering, password, fixed test vectors.
+- *One-time pad mode:* ciphertext equals `message ⊕ pad` exactly, single read and deletion on both sides, directions never overlap and sending stops when the pad runs out, tampering and wrong pad, extra entropy.
+- *Message mode:* both directions, out-of-order delivery and single opening; used leaves cannot be recomputed on either side and the state stays small; puncturing deletes exactly one leaf; tampering, another channel, and loading from a password-protected file.
+
+The position and value in `test_vektorleri.json` were verified by recomputing them with nothing but `hmac`, without using the implementation's code.
+
+## References
+
+- Shannon, C. E. (1949). Communication Theory of Secrecy Systems. *Bell System Technical Journal*, 28(4).
+- Wegman, M. N., Carter, J. L. (1981). New hash functions and their use in authentication and set equality. *JCSS*, 22(3).
+- Goldreich, O., Goldwasser, S., Micali, S. (1986). How to construct random functions. *Journal of the ACM*, 33(4).
+- Luby, M., Rackoff, C. (1988). How to construct pseudorandom permutations from pseudorandom functions. *SIAM Journal on Computing*, 17(2).
+- Bellare, M., Canetti, R., Krawczyk, H. (1996). Keying hash functions for message authentication. *CRYPTO '96*.
+- Bellare, M., Yee, B. (2003). Forward-security in private-key cryptography. *CT-RSA 2003*.
+- Green, M. D., Miers, I. (2015). Forward secure asynchronous messaging from puncturable encryption. *IEEE S&P 2015*.

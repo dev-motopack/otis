@@ -1,0 +1,117 @@
+# OTIS — Tasarım ve Güvenlik Gerekçesi
+
+> **One Secret. Two Devices. Infinite Synchronization.**
+> Tek sır. İki cihaz. Sonsuz senkronizasyon.
+
+[English](DESIGN.md) · Biçim etiketi `OTIS\0\0\0\1` · Referans uygulama: `otis.py` · Testler: `test_otis.py`
+
+OTIS'in üç kipi var:
+- **Kasa kipi** (bölüm 1–4): Her boyutta veri, 40 yıl ve ileri gizlilik. Güvenlik tek bir varsayıma, A1'e dayanır.
+- **Gerçek OTP kipi** (bölüm 5): Parola, kod ya da kısa not gibi küçük sırlar için. Gizlilik ve bütünlük hiçbir hesaplama varsayımına dayanmaz.
+- **Mesaj kipi** (bölüm 6): İki cihaz arasında ağsız mesajlaşma; sınırsız mesaj, ileri gizlilik. Güvenlik A1'e dayanır.
+
+## 1. Üç katman
+
+| Katman | Ne yapar | Özellik |
+|---|---|---|
+| Adım sayacı `i` | Saniyede 2048 artar | Yalnızca ileri gider |
+| Gizli permütasyon `p = π(i)` | Adımı 2²⁵⁶'lık varyasyon uzayında gizli bir konuma atar | Sırasız atlar, asla tekrar etmez |
+| İleri giden değer durumu | 2¹²⁸ yapraklı tek yönlü ağaç; yalnızca şimdiki yaprak ve gelecek saklanır | Geçmiş silinir, geri hesaplanamaz |
+
+Adımın değeri: `V(i) = HMAC-SHA512(yaprak_i, "OTIS|deger|" ‖ π(i))`, 512 bit.
+
+**Gizli permütasyon.** `π`, sıra sırrı `P` (512 bit) ile anahtarlanmış 8 turlu bir Feistel ağıdır. Tur fonksiyonu HMAC-SHA512, yarım genişlik 128 bit. Her adım uzayda tek bir konuma düşer. Konumlar bir önceki adıma göre yaklaşık yarı yarıya "geriye", yarı yarıya "ileriye" atlar. Sırrı bilen `π⁻¹` ile konumdan adıma döner.
+
+**İleri giden durum.** Anahtar dosyasında ağacın kökü yoktur. Yalnızca şimdiki yaprak ve ondan sonraki tüm adımları kapsayan en fazla 128 düğüm bulunur. Bir düğümden yalnızca kendi altındaki yapraklar türetilebilir. Bu yüzden anahtar `ilerle(j)` ile `j` adımına geçtiğinde, `j`'den önceki hiçbir yaprak bir daha hesaplanamaz. Herhangi bir adıma atlamak en fazla 128 HMAC sürer.
+
+## 2. Kutu ve dönen kapak
+
+```
+SİHİR 8 | kimlik 16 | kutu_id 32 | konum p 32 | tuz n 32 | sarılı CK 64 | kapak mührü 64 | gövde mührü 64 | gövde …
+└──────────────────────────────── 312 baytlık kapak ─────────────────────────────────────────┘
+```
+
+- **Gövde:** Veri, kutuya özel rastgele bir içerik anahtarıyla (CK, 512 bit) bir kez kilitlenir. Pedi `HMAC(Ks, blok no)`, mührü `HMAC(Km, SİHİR ‖ kutu_id ‖ C)` ile oluşur. Gövdeye bir daha dokunulmaz.
+- **Kapak:** CK, `V(i)`'den türetilen 64 baytlık bir pedle XOR'lanır. Bu, CK için birebir One-Time Pad'dir. Kapak mührü, kapağın tüm alanlarını ve gövde mührünü kapsar.
+- **Döndürme (`dondur`):** Kasadaki her kutunun kapağı eski adımda açılır, şimdiki adımda yeni bir tuzla yeniden sarılır, sonra anahtar ilerleyip eski adımları siler. 10 GB'lık bir kutu için de yalnızca 312 bayt yazılır.
+- **Kesintiye dayanıklılık:** Sıra şöyledir: yeni kapaklar hesaplanır, günlüğe yazılır, kutulara yazılır, anahtar kaydedilir, günlük silinir. Anahtar kaydedilmeden önce kesinti olursa eski durum yerinde kalır. Bir sonraki çalıştırmada günlük işi tamamlar. Bu sayede hiçbir kutu kaybolmaz (`test_kesinti_sonrasi…`).
+- **Konum açıkta, adım gizli:** Kutu, adım yerine konumu `p` taşır. Dışarıdan bakan biri kutunun ne zaman kilitlendiğini, kutular arasındaki zaman farkını ya da sırayı göremez.
+
+## 3. Güvenlik gerekçesi
+
+**Tek varsayım (A1):** HMAC-SHA512, rastgele bir anahtarla kullanıldığında sözde rastgele bir fonksiyondur (PRF).
+
+1. **Permütasyon (PRP).** PRF turlu Feistel ağı, Luby–Rackoff (1988) teoremine göre 4 turdan itibaren güçlü bir sözde rastgele permütasyondur. Bu tasarımda 8 tur kullanılıyor. 40 yılda kullanılan yaklaşık 2⁴² adım için ayırt etme sınırı ihmal edilebilir: `q²/2¹²⁸ ≈ 2⁻⁴⁴`.
+2. **İleri gizlilik.** Ağaç bir GGM yapısıdır (Goldreich–Goldwasser–Micali, 1986). A1 altında, saklanan düğümleri bilen biri için silinmiş yapraklar rastgeleden ayırt edilemez. Bu, ileri güvenli üreteçlerin standart gerekçesidir (Bellare–Yee, 2003). Sonuç: anahtarın bugünkü durumunu ele geçiren, bir kutunun döndürmeden önceki eski kopyasını açamaz (`test_dondurme…`).
+3. **Gizlilik.** Hibrit oyunlarda önce `V(i)`, sonra kapak pedi, sonra gövde pedi gerçek rastgele değerlerle değiştirilir. Bu noktada hem kapak hem gövde tam bir One-Time Pad olur. Toplam fark, PRF avantajlarının toplamı ile tuz çakışması olasılığıyla sınırlıdır: `q²/2²⁵⁷`.
+4. **Bütünlük.** 512 bitlik iki mühür (kapak ve gövde) var. Tek bir bit değişikliği bile yakalanır; sahte mühür tutturma olasılığı deneme başına 2⁻⁵¹². Kapak mührü gövde mührünü kapsadığı için kapak başka bir kutunun gövdesine taşınamaz.
+5. **Kaba kuvvet.** Sırları klasik yolla bulmak 2⁵¹² deneme gerektirir. Kuantum (Grover) ile yaklaşık 2²⁵⁶ ardışık adım gerekir; saniyede 10⁹ adımla bu ≈ 3,7 × 10⁶⁰ yıl eder.
+
+## 4. Dürüst sınırlar
+
+1. **Varsayıma dayalı.** Shannon sınırı gereği güvenlik koşulsuz değildir; A1'e dayanır.
+2. **Kutu kasada olmalı.** Döndürme sırasında kasada olmayan kopyalar eski adımda kalır ve anahtar ilerledikten sonra açılamaz. İleri gizlilik tam olarak budur. Yedekler kasanın içinde tutulmalı ya da döndürmeden önce kasaya eklenmeli.
+3. **İki cihaz için ortak kasa.** Bir cihaz kutunun adımından ilerideyse o kutuyu açamaz. Geride olan cihaz her zaman açar. İki cihaz aynı kasayı döndürdüğünde kutular hep en ileri adımda durur ve ikisi de açar (`test_iki_cihaz…`).
+4. **Diskte iz kalabilir.** Eski anahtar durumu atomik olarak üzerine yazılır. Ancak SSD'ler eski bloğu fiziksel olarak hemen silmeyebilir. Bu yüzden tam disk şifrelemesi (BitLocker) önerilir.
+5. **Bir değer, bir döndürme.** Her adımın değeri, o döndürmede kasadaki kapakları bir kez sarar (her kapak kendi tuzuyla). Ardından silinir.
+6. **Prototip.** Python, mühür karşılaştırması dışında yan kanal saldırılarına karşı sertleştirilmemiştir. Bağımsız kriptografik inceleme yapılmamıştır.
+
+## 5. Gerçek OTP kipi
+
+**Ped.** Gerçek rastgele bir bayt dizisidir; iki cihaza bir kez yüklenir (A dosyası ve B dosyası, içerik aynı). A yalnızca ilk yarıdan, B yalnızca ikinci yarıdan gönderir. Bu sayede iki cihaz, hiç haberleşmeden bile aynı baytı asla kullanamaz (`test_yonler_cakismaz…`).
+
+**Mesaj.** Her mesaj kendi ped bölgesini tüketir: 132 bayt mühür anahtarı ve mesaj kadar ped. Şifreli metin `C = mesaj ⊕ ped`'dir, yani birebir Vernam şifresi. Mühür, 2⁵²¹ − 1 asal cisminde tek kullanımlık bir polinom mühürdür (Wegman–Carter, 1981).
+
+**Kullanılan değer silinir.** Gönderen, ped bölgesini mesaj cihazdan çıkmadan önce kendi kopyasında sıfırlar. İmleç bölgeden önce ilerler; bu yüzden kesinti olsa bile bölge bir daha seçilemez. Alan taraf, mesajı açıp teslim ettikten sonra kendi kopyasındaki bölgeyi siler. Sonuç olarak her mesaj **yalnızca bir kez** okunabilir; ped iki cihazdan da ele geçse bile okunmuş mesajlar açılamaz.
+
+**Güvenlik (varsayımsız).**
+1. *Gizlilik:* Ped bölgesi düzgün rastgele ve tek kullanımlık olduğu için Shannon (1949) teoremine göre şifreli metin mesaj hakkında hiçbir bilgi taşımaz. Bu sonuç sınırsız hesap gücüne, kuantum bilgisayar da dahil, karşı geçerlidir.
+2. *Bütünlük:* Mühür anahtarı `(r, s)` rastgele ve tek kullanımlıktır. L bloklu bir mesajda sahte mühür tutturma olasılığı en fazla `(L + 1) / (2⁵²¹ − 1)` olur. Bu da sınırsız hesap gücüne karşı geçerlidir.
+
+**Dürüst sınırlar.**
+1. *Rastgelelik kaynağı:* Ped, işletim sisteminin kriptografik üretecinden gelir (Windows'ta BCryptGenRandom). Bu üreteç donanım gürültüsüyle beslenir, ama teknik olarak kendisi de bir hesaplamadır. Tam varsayımsızlık için `--ek-entropi` ile bir donanım rastgele sayı üretecinin ya da zar atışlarının çıktısı verilmelidir. Ped bu kaynakla XOR'lanır; kaynaklardan biri gerçekten rastgeleyse ped de gerçekten rastgeledir.
+2. *Ped tükenir:* Varsayıma dayanmamanın bedeli budur (Shannon sınırı). 1 MiB'lik bir ped, her yönde yaklaşık 524 KB mesaj taşır. Bittiğinde iki cihaz yeni bir pedi elden taşımalıdır.
+3. *Pedin taşınması:* Ped iki cihaz arasında yalnızca fiziksel olarak (USB bellek, elden) taşınmalıdır. Ağ üzerinden gönderilen bir ped, varsayımsızlığını kaybeder.
+4. *Diskte iz:* Kasa kipindeki gibi, SSD'ler sıfırlanan bayt bloğunu hemen silmeyebilir. Tam disk şifrelemesi önerilir.
+
+## 6. Mesaj kipi
+
+**Kanal.** `kanal` komutu iki dosya üretir: A ve B. İçlerinde ortak sıra sırrı `P` ve her yön için ayrı bir tek yönlü ağaç bulunur (A→B ve B→A). Her cihaz, kendi yönünün kalan yapraklarını ve karşı yönün henüz açılmamış yapraklarını tutar. Yönler ayrı olduğu için iki cihaz aynı yaprağı asla kullanamaz.
+
+**Gönderme.** Gönderen, kendi yönündeki sıradaki kullanılmamış adımı `i` seçer. Yaprağı türetir ve hemen siler. Durum diske kaydedilmeden mesaj cihazdan çıkmaz; kesinti olursa en kötü ihtimalle bir adım boşa gider, ama hiçbir adım iki kez kullanılmaz. Adım, gizli permütasyonla gizlenir (`p = π(2i + yön)`), bu yüzden mesajlardan ne sıraları ne de sayıları okunabilir.
+
+```
+SİHİR 8 | kanal kimliği 16 | konum p 32 | C | mühür 64
+V = HMAC(yaprak_i, "OTIS|mesaj-deger|" ‖ p)     C = mesaj ⊕ HMAC(Ks, blok no)     mühür = HMAC(Km, başlık ‖ C)
+```
+
+**Alma.** Alan, `π⁻¹(p)` ile adımı ve yönü bulur, yaprağı türetir, mührü doğrular ve mesajı açar. Ardından ağaçtan **yalnızca o yaprağı** siler (delme). Geç ya da sırasız gelen mesajlar bu sayede açılabilir. Açılmış bir mesaj ise bir daha açılamaz; çünkü yaprağı silinmiştir ve kalan düğümlerden geri hesaplanamaz.
+
+**Güvenlik.**
+1. *Gizlilik ve bütünlük:* Kasa kipindeki gerekçenin aynısıdır. A1 altında her yaprak rastgeleden ayırt edilemez; ped ve mühür anahtarı rastgele olduğunda şifreleme bir One-Time Pad'e dönüşür.
+2. *İleri gizlilik:* Gönderilmiş ve açılmış her mesajın yaprağı her iki cihazda da silinir. Cihazlardan biri bugün ele geçse bile, o güne kadar açılmış mesajlar açılamaz (GGM ağacında delme; Bellare–Yee 2003, Green–Miers 2015).
+3. *Tekrar saldırısı:* Aynı mesaj ikinci kez gönderilirse reddedilir.
+
+**Dürüst sınırlar.**
+1. *Henüz ulaşmamış mesajlar:* Yolda kalmış ya da kaybolmuş mesajların yaprakları, geç gelme ihtimaline karşı alan tarafta saklanır. Alıcı cihaz ele geçerse bu mesajlar açılabilir. Bu, sırasız teslimi mümkün kılmanın bedelidir.
+2. *Taşıyıcı:* Mesajı WhatsApp, e-posta ya da USB gibi bir taşıyıcı götürür. Taşıyıcı içeriği okuyamaz ve değiştiremez, ama mesajı geciktirebilir ya da hiç iletmeyebilir. Mesajın kime gittiği de taşıyıcıya görünür.
+3. *Durum büyüklüğü:* Sıralı teslimde her iki taraf da en fazla 128 düğüm tutar. Her kayıp mesaj alan tarafa en fazla 128 düğüm daha ekler.
+
+## 7. Doğrulama
+
+`python test_otis.py` komutu 19 testi çalıştırır.
+- *Kasa kipi:* permütasyonun tersinirliği ve tekrarsızlığı, sırasız atlama, ileri gizlilik, döndürme, iki cihaz ve 40 yıl, kasadan ayrılan kutu, kesinti kurtarma, yanlış anahtar ve kurcalama, parola, sabit test vektörleri.
+- *OTP kipi:* şifreli metnin birebir `mesaj ⊕ ped` olması, tek okuma ve iki tarafta silme, yönlerin hiç çakışmaması ve ped tükenince durma, kurcalama ve yanlış ped, ek entropi.
+- *Mesaj kipi:* iki yön, sırasız teslim ve tek açılma; kullanılan yaprakların iki tarafta da hesaplanamaması ve durumun küçük kalması; delmenin yalnızca tek yaprağı silmesi; kurcalama, başka kanal ve parolalı dosyadan yükleme.
+
+`test_vektorleri.json` dosyasındaki konum ve değer, uygulama kodu kullanılmadan yalnızca `hmac` ile yeniden hesaplanarak doğrulandı.
+
+## Kaynaklar
+
+- Shannon, C. E. (1949). Communication Theory of Secrecy Systems. *Bell System Technical Journal*, 28(4).
+- Wegman, M. N., Carter, J. L. (1981). New hash functions and their use in authentication and set equality. *JCSS*, 22(3).
+- Goldreich, O., Goldwasser, S., Micali, S. (1986). How to construct random functions. *Journal of the ACM*, 33(4).
+- Luby, M., Rackoff, C. (1988). How to construct pseudorandom permutations from pseudorandom functions. *SIAM Journal on Computing*, 17(2).
+- Bellare, M., Canetti, R., Krawczyk, H. (1996). Keying hash functions for message authentication. *CRYPTO '96*.
+- Bellare, M., Yee, B. (2003). Forward-security in private-key cryptography. *CT-RSA 2003*.
+- Green, M. D., Miers, I. (2015). Forward secure asynchronous messaging from puncturable encryption. *IEEE S&P 2015*.

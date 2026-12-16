@@ -1,0 +1,75 @@
+# OTIS
+
+**One Secret. Two Devices. Infinite Synchronization.**
+
+[Türkçe](README.tr.md) · [Design and security rationale](DESIGN.md) · [Security policy](SECURITY.md) · License: Apache-2.0
+
+OTIS is free, open-source encryption for two devices that share one secret. It was built for everyone, with no commercial goal, so that anyone can protect what matters to them and check exactly how that protection works.
+
+> **⚠ Status: research prototype, not yet independently audited.**
+> The design and its security arguments are public in [DESIGN.md](DESIGN.md) and every claim is covered by tests, but no independent cryptographer has reviewed OTIS yet. Until that happens, do not rely on it as your only protection for life-critical secrets. The one exception is the one-time pad mode, whose security does not depend on any computational assumption. Please read [SECURITY.md](SECURITY.md) and help us find problems.
+
+## Three modes
+
+| Mode | For | Security rests on |
+|---|---|---|
+| **Vault** | Files of any size, kept for decades | HMAC-SHA512 being a pseudorandom function |
+| **True one-time pad** | Small secrets: passwords, seed phrases, codes | Nothing computational. Shannon's perfect secrecy |
+| **Messages** | Two devices talking over any carrier (email, chat, USB), no network code | HMAC-SHA512 being a pseudorandom function |
+
+**How it works, in one paragraph.** A step counter moves forward 2048 times per second and never goes back. A secret permutation throws each step to an unpredictable position in a space of 2²⁵⁶ positions, so positions jump around in a secret order and never repeat. Each step's 512-bit value comes from a one-way tree: once the key moves forward, past values are deleted and can never be computed again. In the vault, every box's lid turns together with the key, so the key and the lock always match ("Key = Lock"). A stolen copy of an old box is useless against today's key.
+
+## Requirements
+
+Python 3.8 or newer. No other packages: OTIS uses only the Python standard library, so the same code can still be run decades from now.
+
+The command-line interface and code comments are currently in Turkish. Command names are short Turkish words (`anahtar` = key, `kilitle` = lock, `ac` = open, `dondur` = rotate, `gonder` = send, `al` = receive).
+
+## Vault mode
+
+```sh
+python otis.py anahtar my.key --parola          # create key (copy it to the second device now)
+python otis.py kilitle my.key vault/secret.pdf  # lock -> vault/secret.pdf.otis
+python otis.py dondur my.key vault              # rotate every lid to now, delete old values
+python otis.py ac my.key vault/secret.pdf.otis -o secret.pdf
+python otis.py durum my.key                     # key status and fingerprint
+python otis.py izle my.key --saniye 5           # watch the counter jump in secret order
+```
+
+- If you lose the key, the boxes cannot be opened. There is no recovery, no master key, no reset.
+- Keep every copy of a box inside the vault when you rotate. A copy left outside stays at an old step and becomes unopenable.
+- When both devices rotate the same vault, both can always open every box.
+
+## True one-time pad mode
+
+```sh
+python otis.py ped A.ped B.ped --boyut 1048576   # carry B.ped to the other device by hand, delete it here
+python otis.py otp-kilitle A.ped                 # type a message, get one line of text to send
+python otis.py otp-ac B.ped "<message>"          # opens exactly once
+```
+
+Each message can be opened only once; the pad bytes it used are erased on both devices. For a pad that is random without any assumption, add `--ek-entropi <file>` with output from a hardware random number generator or dice rolls.
+
+## Message mode
+
+```sh
+python otis.py kanal A.kanal B.kanal --parola    # carry B.kanal to the other device
+python otis.py gonder A.kanal                    # type a message, get one line of text to send
+python otis.py al B.kanal "<message>"            # opens exactly once, even if messages arrive out of order
+```
+
+## Verify it yourself
+
+```sh
+python test_otis.py
+```
+
+The tests run automatically on Windows, macOS and Linux for every change (see the Actions tab). `test_vektorleri.json` holds fixed test vectors; they can be recomputed with nothing but `hmac` and `hashlib`, so anyone can write a compatible implementation in another language.
+
+## Contributing
+
+OTIS becomes trustworthy only when many people try to break it and fail. Reviews, attacks, second implementations and translations are all welcome. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md); open an issue for everything else.
+
+## License
+
+Apache License 2.0. Anyone may use, modify and share OTIS for any purpose, including commercial use. The license also includes a patent grant, so no contributor can later use a patent against users.
