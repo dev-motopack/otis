@@ -5,7 +5,8 @@ name: publish
 #
 # Every release is signed and can be checked by anyone:
 # - the wheel is built with the commit's time as its timestamp, so rebuilding the same
-#   commit gives the same file bit for bit (checked below in a second, separate build);
+#   commit gives the same contents (checked below in a second, separate build; zip
+#   compression may differ by a few bytes between systems, the files inside do not);
 # - GitHub records a signed build provenance attestation for every file (gh attestation verify),
 #   including the ready-built Rust programs for Linux, Windows and macOS;
 # - PyPI receives its own attestation through Trusted Publishing.
