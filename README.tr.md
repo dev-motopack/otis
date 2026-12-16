@@ -41,14 +41,15 @@ python otis.py anahtar benim.key --parola          # anahtar oluştur (kopyasın
 python otis.py kilitle benim.key kasa/gizli.pdf    # kilitle -> kasa/gizli.pdf.otis
 python otis.py dondur benim.key kasa               # tüm kapakları şimdiye taşı, eski değerleri sil
 python otis.py ac benim.key kasa/gizli.pdf.otis -o gizli.pdf
-python otis.py durum benim.key                     # anahtarın durumu ve kimliği
+python otis.py durum benim.key                     # durum ve parmak izi (kanal ve ped dosyaları için de)
 python otis.py izle benim.key --saniye 5           # sayacın gizli düzende atlamasını izle
 ```
 
+- Anahtarı kopyaladıktan sonra iki cihazda da `durum` komutunu çalıştır ve parmak izlerini göz ile karşılaştır. Farklıysa dosya yolda değiştirilmiştir: kullanma. Aynısı kanal ve ped dosyaları için de geçerli (pedde, hiçbir mesajdan önce).
 - Anahtarı kaybedersen kutular açılamaz. Kurtarma, ana anahtar ya da sıfırlama yok.
 - Döndürürken bir kutunun bütün kopyaları kasanın içinde olsun. Dışarıda kalan kopya eski adımda kalır ve açılamaz hâle gelir.
 - İki cihaz aynı kasayı döndürdüğünde ikisi de her kutuyu her zaman açabilir.
-- Anahtar, kanal ve ped dosyalarını sürüm geçmişi tutan klasörlerde (OneDrive, Google Drive, Dropbox) ya da yedeklerde saklama: eski bir kopya, silinmiş değerleri geri getirir. Yedek, iki cihazın kendisidir.
+- Anahtar, kanal ve ped dosyalarını sürüm geçmişi tutan klasörlerde (OneDrive, Google Drive, Dropbox) ya da yedeklerde saklama: eski bir kopya, silinmiş değerleri geri getirir. Yedek, iki cihazın kendisidir. Anahtar, kanal ya da ped dosyası bilinen bir eşitleme klasöründeyse OTIS uyarı verir.
 
 ## Gerçek OTP kipi
 
@@ -71,7 +72,7 @@ python otis.py al B.kanal "<mesaj>"              # yalnızca bir kez açılır, 
 ## Kendin doğrula
 
 ```sh
-python test_otis.py                                    # 25 test
+python test_otis.py                                    # 27 test
 cargo build --release --manifest-path otis-rs/Cargo.toml
 python capraz_test.py otis-rs/target/release/otis-dogrula          # çapraz uygulama testi
 python fuzz_otis.py 20000 otis-rs/target/release/otis-dogrula      # bozuk girdilerle fuzz testi

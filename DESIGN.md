@@ -119,12 +119,12 @@ Correct mathematics can still be broken by implementation mistakes. The measures
 
 ## 8. Verification
 
-`python test_otis.py` runs 25 tests.
+`python test_otis.py` runs 27 tests.
 - *Vault mode:* invertibility and non-repetition of the permutation, out-of-order jumps, forward secrecy, rotation, two devices and 40 years, a box left outside the vault, crash recovery, wrong key and tampering, password, fixed test vectors.
 - *One-time pad mode:* ciphertext equals `message ⊕ pad` exactly, single read and deletion on both sides, directions never overlap and sending stops when the pad runs out, tampering and wrong pad, extra entropy.
 - *Message mode:* both directions, out-of-order delivery and single opening; used leaves cannot be recomputed on either side and the state stays small; puncturing deletes exactly one leaf; tampering, another channel, and loading from a password-protected file.
 - *Implementation security:* concurrent sends never reuse a value or a pad byte (and the weakness is shown to occur without the lock), file permissions and scrypt parameter, clock skew, messages cannot be linked to a channel.
-- *Command line:* runs as a real process in both English and Turkish.
+- *Command line:* runs as a real process in both English and Turkish; both devices see the same fingerprint for a key, channel or pad, and a channel or pad replaced or changed on the way shows a different one; a secret file in a synced folder (OneDrive, Dropbox, Google Drive, iCloud and others) triggers a warning.
 
 The position and value in `test_vektorleri.json` were verified by recomputing them with nothing but `hmac`, without using the implementation's code.
 

@@ -27,6 +27,26 @@ All design-level and implementation-level weaknesses are in scope. That includes
 
 Only the latest commit on the `main` branch is supported.
 
+### Verifying a release
+
+Every release after 0.1.0 can be checked in three independent ways, so that nobody can pass off a modified package as OTIS:
+
+1. **PyPI attestation.** The package is uploaded by this repository's own workflow through Trusted Publishing, with no stored password or token. On [pypi.org/project/otis-crypto](https://pypi.org/project/otis-crypto/) the files show that they were published from `dev-motopack/otis`.
+2. **GitHub attestation.** Every file attached to a GitHub release carries a signed build provenance attestation. Check a downloaded file with the GitHub CLI:
+
+   ```sh
+   gh attestation verify otis_crypto-<version>-py3-none-any.whl --repo dev-motopack/otis
+   ```
+3. **Rebuild it yourself.** The wheel is reproducible: built from the release commit with the commit's time as timestamp, it is the same file bit for bit, which the automatic checks confirm on every change. Compare your SHA-256 with the one on PyPI:
+
+   ```sh
+   git clone https://github.com/dev-motopack/otis && cd otis && git checkout v<version>
+   SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" python -m build --wheel
+   sha256sum dist/*.whl
+   ```
+
+Version 0.1.0 was published before this process and has only the PyPI attestation.
+
 ## Türkçe
 
 ### Durum
@@ -51,3 +71,23 @@ Tasarım ve uygulama düzeyindeki tüm zayıflıklar kapsamdadır: kriptografik 
 ### Desteklenen sürümler
 
 Yalnızca `main` dalındaki en son commit desteklenir.
+
+### Bir sürümü doğrulamak
+
+0.1.0'dan sonraki her sürüm birbirinden bağımsız üç yoldan denetlenebilir; böylece kimse değiştirilmiş bir paketi OTIS diye dağıtamaz:
+
+1. **PyPI kanıtı.** Paket, hiçbir parola ya da anahtar saklanmadan, Trusted Publishing ile bu reponun kendi iş akışı tarafından yüklenir. [pypi.org/project/otis-crypto](https://pypi.org/project/otis-crypto/) sayfasında dosyaların `dev-motopack/otis` reposundan yayımlandığı görünür.
+2. **GitHub kanıtı.** Bir GitHub sürümüne eklenen her dosya imzalı bir derleme kökeni kanıtı taşır. İndirdiğin dosyayı GitHub komut satırı aracıyla denetle:
+
+   ```sh
+   gh attestation verify otis_crypto-<sürüm>-py3-none-any.whl --repo dev-motopack/otis
+   ```
+3. **Kendin derle.** Paket (wheel) tekrar üretilebilir: sürüm commit'inden, commit'in zamanı zaman damgası olarak kullanılarak derlendiğinde baytı baytına aynı dosya çıkar; otomatik denetimler bunu her değişiklikte doğrular. Kendi SHA-256 değerini PyPI'dekiyle karşılaştır:
+
+   ```sh
+   git clone https://github.com/dev-motopack/otis && cd otis && git checkout v<sürüm>
+   SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" python -m build --wheel
+   sha256sum dist/*.whl
+   ```
+
+0.1.0 sürümü bu süreçten önce yayımlandı ve yalnızca PyPI kanıtına sahiptir.

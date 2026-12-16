@@ -696,9 +696,64 @@ def otp_ac(ped_yolu, mesaj, cikis):
         _bolge(f, ofset, gereken, sifirla=True)
 
 
+def ped_izi(yol):
+    """Pedin içeriğinden parmak izi. İki cihazdaki ped, hiçbir mesaj gönderilip
+    açılmadan önce karşılaştırılır; kullanılan bölgeler silindikçe iz değişir."""
+    with open(yol, "rb") as f:
+        ped_id, _, boyut, _ = _ped_baslik(f)
+        h = hashlib.sha512(b"OTIS|ped-izi|" + ped_id + _b(boyut, 8))
+        for parca in iter(lambda: f.read(1 << 20), b""):
+            h.update(parca)
+    return h.digest()[:16]
+
+
+# Sürüm geçmişi tutan eşitleme klasörleri: eski bir kopya silinmiş değerleri geri getirir.
+_BULUT_KLASORLERI = (("onedrive", "OneDrive"), ("dropbox", "Dropbox"), ("google drive", "Google Drive"),
+                     ("googledrive", "Google Drive"), ("my drive", "Google Drive"),
+                     ("mobile documents", "iCloud"), ("icloud drive", "iCloud"), ("icloud", "iCloud"),
+                     ("cloudstorage", "Cloud storage"), ("box sync", "Box"), ("nextcloud", "Nextcloud"),
+                     ("owncloud", "ownCloud"), ("pcloud drive", "pCloud"), ("yandex.disk", "Yandex Disk"))
+
+
+def bulut_klasoru(yol):
+    """Yol bilinen bir eşitleme klasörünün içindeyse sağlayıcının adını döner."""
+    tam = os.path.realpath(os.path.abspath(yol))
+    parcalar = [p.lower() for p in tam.replace("\\", "/").split("/")[:-1]]
+    for parca in reversed(parcalar):                    # en içteki klasör en belirleyicidir
+        for ad, saglayici in _BULUT_KLASORLERI:
+            if parca == ad or parca.startswith(ad + " ") or parca.startswith(ad + "-"):
+                return saglayici
+    return None
+
+
 # ---------------------------------------------------------------------------
 # KOMUT SATIRI
 # ---------------------------------------------------------------------------
+def _parmak(kimlik):
+    """128 bitlik parmak izini iki ekranda göz ile karşılaştırılacak biçimde yazar."""
+    h = kimlik.hex()
+    return " ".join(h[i:i + 4] for i in range(0, len(h), 4))
+
+
+def _bulut_uyar(yollar):
+    for yol in yollar:
+        saglayici = bulut_klasoru(yol)
+        if saglayici:
+            print(_t(f"UYARI: {yol} bir {saglayici} klasöründe görünüyor. Bu tür klasörler eski kopyaları saklar; "
+                     f"eski bir kopya silinmiş değerleri geri getirir ve ileri gizliliği bozar. "
+                     f"Dosyayı eşitlenmeyen, yedeklenmeyen bir klasöre taşı.",
+                     f"WARNING: {yol} appears to be in a {saglayici} folder. Such folders keep old copies; "
+                     f"an old copy brings deleted values back and breaks forward secrecy. "
+                     f"Move the file to a folder that is not synced or backed up."), file=sys.stderr)
+
+
+def _karsilastir_notu(dosya):
+    print(_t(f"Diğer cihazda 'otis durum {dosya}' ile aynı parmak izinin göründüğünü göz ile karşılaştır. "
+             f"Farklıysa dosya yolda değiştirilmiştir: kullanma.",
+             f"On the other device, check with 'otis status {dosya}' that the same fingerprint appears. "
+             f"If it differs, the file was changed on the way: do not use it."))
+
+
 def _zaman(sn):
     return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(sn))
 
@@ -788,8 +843,9 @@ def _kutular(yollar):
 def komut_anahtar(x):
     a = Anahtar.yeni()
     a.kaydet(x.dosya, _yeni_parola(x.parola), yeni_dosya=True)
-    print(_t(f"Anahtar oluşturuldu: {x.dosya}\n  Kimlik: {a.kimlik.hex()}", f"Key created: {x.dosya}\n  Fingerprint: {a.kimlik.hex()}"))
+    print(_t(f"Anahtar oluşturuldu: {x.dosya}\n  Parmak izi: {_parmak(a.kimlik)}", f"Key created: {x.dosya}\n  Fingerprint: {_parmak(a.kimlik)}"))
     print(_t("İkinci cihaza bu dosyanın kopyasını ŞİMDİ taşı. Kaybedersen hiçbir kutu açılamaz.", "Copy this file to the second device NOW. If you lose it, no box can be opened."))
+    _karsilastir_notu(x.dosya)
 
 
 def komut_kilitle(x):
@@ -832,8 +888,28 @@ def komut_dondur(x):
 
 
 def komut_durum(x):
+    with open(x.anahtar, "rb") as f:
+        ped_mi = f.read(len(PED_SIHIR)) == PED_SIHIR
+    if ped_mi:
+        with open(x.anahtar, "rb") as f:
+            _, rol, boyut, imlec = _ped_baslik(f)
+        kalan = (boyut // 2 if rol == 0 else boyut) - imlec
+        print(_t(f"Tür          : ped ({'A' if rol == 0 else 'B'})", f"Type        : pad ({'A' if rol == 0 else 'B'})"))
+        print(_t(f"Parmak izi   : {_parmak(ped_izi(x.anahtar))}   (iki cihazda, hiçbir mesajdan önce aynı olmalı)",
+                 f"Fingerprint : {_parmak(ped_izi(x.anahtar))}   (must match on both devices, before any message)"))
+        print(_t(f"Bu yönde kalan: {max(kalan, 0)} bayt", f"Left in this direction: {max(kalan, 0)} bytes"))
+        return
+    with _bozuksa(x.anahtar), open(x.anahtar, encoding="utf-8") as f:
+        tur = json.load(f).get("tur")
+    if tur == KANAL_TURU:
+        parola = _parola(x.anahtar)
+        with _kilitli(x.anahtar):
+            k = Kanal.yukle(x.anahtar, parola)
+        print(_t(f"Tür          : kanal ({'A' if k.yon == 0 else 'B'})", f"Type        : channel ({'A' if k.yon == 0 else 'B'})"))
+        print(_t(f"Parmak izi   : {_parmak(k.kimlik)}   (iki cihazda aynı olmalı)", f"Fingerprint : {_parmak(k.kimlik)}   (must match on both devices)"))
+        return
     a, _ = _anahtar_ac(x.anahtar)
-    print(_t(f"Kimlik        : {a.kimlik.hex()}   (iki cihazda aynı olmalı)", f"Fingerprint : {a.kimlik.hex()}   (must match on both devices)"))
+    print(_t(f"Parmak izi   : {_parmak(a.kimlik)}   (iki cihazda aynı olmalı)", f"Fingerprint : {_parmak(a.kimlik)}   (must match on both devices)"))
     print(_t(f"Durum adımı   : {a.adim}  ({_zaman(a.adim_zamani(a.adim))})", f"State step  : {a.adim}  ({_zaman(a.adim_zamani(a.adim))})"))
     print(_t(f"Şimdiki adım  : {a.adim_simdi()}", f"Current step: {a.adim_simdi()}"))
     print(_t(f"Saklanan düğüm: {len(a._ortu) + 1}  (geçmişe ait hiçbiri yok)", f"Stored nodes: {len(a._ortu) + 1}  (none from the past)"))
@@ -877,7 +953,11 @@ def komut_ped(x):
             ek = f.read(x.boyut)
     ped_olustur(x.a, x.b, x.boyut, ek)
     print(_t(f"Ped oluşturuldu: {x.a} (A) ve {x.b} (B), her yön için {x.boyut // 2 - MUHUR_ANAHTARI} bayta kadar.", f"Pad created: {x.a} (A) and {x.b} (B), up to {x.boyut // 2 - MUHUR_ANAHTARI} bytes in each direction."))
+    print(_t(f"  Parmak izi: {_parmak(ped_izi(x.a))}", f"  Fingerprint: {_parmak(ped_izi(x.a))}"))
     print(_t(f"{x.b} dosyasını karşı cihaza taşı ve bu cihazdan sil.", f"Carry {x.b} to the other device and delete it from this one."))
+    _karsilastir_notu(x.b)
+    print(_t("Ped parmak izi yalnızca hiçbir mesaj gönderilip açılmadan önce karşılaştırılabilir.",
+             "A pad fingerprint can only be compared before any message is sent or opened."))
 
 
 def komut_otp_kilitle(x):
@@ -902,8 +982,9 @@ def komut_kanal(x):
         sys.exit(_t(f"{x.b} zaten var.", f"{x.b} already exists."))
     a.kaydet(x.a, parola, yeni_dosya=True)
     b.kaydet(x.b, parola, yeni_dosya=True)
-    print(_t(f"Kanal oluşturuldu: {x.a} (A) ve {x.b} (B). Kimlik: {a.kimlik.hex()}", f"Channel created: {x.a} (A) and {x.b} (B). Fingerprint: {a.kimlik.hex()}"))
+    print(_t(f"Kanal oluşturuldu: {x.a} (A) ve {x.b} (B).\n  Parmak izi: {_parmak(a.kimlik)}", f"Channel created: {x.a} (A) and {x.b} (B).\n  Fingerprint: {_parmak(a.kimlik)}"))
     print(_t(f"{x.b} dosyasını karşı cihaza taşı ve bu cihazdan sil.", f"Carry {x.b} to the other device and delete it from this one."))
+    _karsilastir_notu(x.b)
 
 
 def komut_gonder(x):
@@ -951,8 +1032,9 @@ def ana():
     konum(s, "anahtar", "anahtar", "key")
     konum(s, "kasa", "kasa", "vault", nargs="+",
           help=_t("kutu dosyaları ya da klasörler", "box files or folders"))
-    s = komut("durum", "status", "anahtarın durumu ve kimliği", "key status and fingerprint", komut_durum)
-    konum(s, "anahtar", "anahtar", "key")
+    s = komut("durum", "status", "anahtarın, kanalın ya da pedin durumu ve parmak izi",
+              "status and fingerprint of a key, channel or pad", komut_durum)
+    konum(s, "anahtar", "dosya", "file")
     s = komut("bilgi", "info", "kutu bu anahtarla açılabilir mi", "can this key open the box", komut_bilgi)
     konum(s, "anahtar", "anahtar", "key"); konum(s, "kutu", "kutu", "box")
     s = komut("izle", "watch", "sırasız atlayan konumları canlı izle",
@@ -987,6 +1069,7 @@ def ana():
     konum(s, "mesaj", "mesaj", "message", help=_t(".msj dosyası ya da metin mesaj", ".msj file or text message"))
     cikti(s)
     x = p.parse_args()
+    _bulut_uyar([getattr(x, ad) for ad in ("dosya", "anahtar", "kanal", "ped", "a", "b") if getattr(x, ad, None)])
     try:
         x.f(x)
     except OtisHatasi as e:

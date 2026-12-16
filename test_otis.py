@@ -380,8 +380,51 @@ class KomutSatiri(unittest.TestCase):
                 return c.stdout
             self.assertIn("Key created", calistir("en", "key", "k.key"))
             self.assertIn("Fingerprint", calistir("en", "status", "k.key"))
-            self.assertIn("Kimlik", calistir("tr", "durum", "k.key"))
+            self.assertIn("Parmak izi", calistir("tr", "durum", "k.key"))
             self.assertEqual(calistir("en", "--version").strip(), f"otis {sk.__version__}")
+
+    def test_iki_cihaz_ayni_parmak_izini_gorur_ve_degistirilen_dosya_fark_edilir(self):
+        """Yolda değiştirilen bir kanal ya da ped, iki ekrandaki parmak izi farklı çıktığı için fark edilir."""
+        otis = os.path.join(os.path.dirname(os.path.abspath(__file__)), "otis.py")
+        with tempfile.TemporaryDirectory() as d:
+            def iz(*arg):
+                c = subprocess.run([sys.executable, "-B", otis, *arg], cwd=d, capture_output=True,
+                                   text=True, encoding="utf-8", env=dict(os.environ, OTIS_LANG="en", PYTHONIOENCODING="utf-8"))
+                self.assertEqual(c.returncode, 0, c.stderr)
+                return [l.split(":", 1)[1].split("(")[0].strip() for l in c.stdout.splitlines() if "Fingerprint" in l][0]
+            olusturulan = iz("channel", "A.kanal", "B.kanal")
+            self.assertEqual(iz("status", "A.kanal"), olusturulan)
+            self.assertEqual(iz("status", "B.kanal"), olusturulan)
+            iz("channel", "X.kanal", "Y.kanal")                    # saldırganın kendi kanalı
+            os.replace(os.path.join(d, "Y.kanal"), os.path.join(d, "B.kanal"))
+            self.assertNotEqual(iz("status", "B.kanal"), olusturulan)
+
+            olusturulan = iz("pad", "A.ped", "B.ped", "--size", "4096")
+            self.assertEqual(iz("status", "A.ped"), olusturulan)
+            self.assertEqual(iz("status", "B.ped"), olusturulan)
+            with open(os.path.join(d, "B.ped"), "r+b") as f:     # yolda tek bir bayt değişir
+                f.seek(sk.PED_BASLIK + 3000)
+                b = f.read(1)
+                f.seek(sk.PED_BASLIK + 3000)
+                f.write(bytes([b[0] ^ 1]))
+            self.assertNotEqual(iz("status", "B.ped"), olusturulan)
+
+    def test_bulut_klasorundeki_gizli_dosya_icin_uyarir(self):
+        """Sürüm geçmişi tutan bir klasördeki anahtar ileri gizliliği bozar; kullanıcı uyarılır."""
+        for yol, beklenen in (("/home/u/OneDrive/a.key", "OneDrive"), ("/home/u/OneDrive - Acme/a.key", "OneDrive"),
+                              ("/Users/u/Library/CloudStorage/GoogleDrive-x/My Drive/a.key", "Google Drive"),
+                              ("/Users/u/Library/Mobile Documents/com~apple~CloudDocs/a.key", "iCloud"),
+                              ("/home/u/Dropbox (Personal)/a.key", "Dropbox"), ("/home/u/kasa/a.key", None)):
+            self.assertEqual(sk.bulut_klasoru(yol), beklenen, yol)
+        otis = os.path.join(os.path.dirname(os.path.abspath(__file__)), "otis.py")
+        with tempfile.TemporaryDirectory() as d:
+            for klasor, uyari in (("OneDrive", True), ("kasa", False)):
+                os.makedirs(os.path.join(d, klasor))
+                c = subprocess.run([sys.executable, "-B", otis, "key", os.path.join(klasor, "a.key")], cwd=d,
+                                   capture_output=True, text=True, encoding="utf-8",
+                                   env=dict(os.environ, OTIS_LANG="en", PYTHONIOENCODING="utf-8"))
+                self.assertEqual(c.returncode, 0, c.stderr)
+                self.assertEqual("WARNING" in c.stderr, uyari, c.stderr)
 
 
 class TestVektorleri(unittest.TestCase):

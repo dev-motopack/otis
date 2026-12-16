@@ -42,14 +42,15 @@ python otis.py key my.key --password           # create key (copy it to the seco
 python otis.py lock my.key vault/secret.pdf     # lock -> vault/secret.pdf.otis
 python otis.py rotate my.key vault              # rotate every lid to now, delete old values
 python otis.py open my.key vault/secret.pdf.otis -o secret.pdf
-python otis.py status my.key                    # key status and fingerprint
+python otis.py status my.key                    # status and fingerprint (also for channel and pad files)
 python otis.py watch my.key --seconds 5         # watch the counter jump in secret order
 ```
 
+- After copying the key, run `status` on both devices and compare the fingerprints by eye. If they differ, the file was changed on the way: do not use it. The same works for channel and pad files (for a pad, before any message).
 - If you lose the key, the boxes cannot be opened. There is no recovery, no master key, no reset.
 - Keep every copy of a box inside the vault when you rotate. A copy left outside stays at an old step and becomes unopenable.
 - When both devices rotate the same vault, both can always open every box.
-- Do not keep key, channel or pad files in folders with version history (OneDrive, Google Drive, Dropbox) or in backups: an old copy brings deleted values back. The two devices are the backup.
+- Do not keep key, channel or pad files in folders with version history (OneDrive, Google Drive, Dropbox) or in backups: an old copy brings deleted values back. The two devices are the backup. OTIS prints a warning when a key, channel or pad file sits in a known synced folder.
 
 ## True one-time pad mode
 
@@ -72,7 +73,7 @@ python otis.py receive B.kanal "<message>"         # opens exactly once, even if
 ## Verify it yourself
 
 ```sh
-python test_otis.py                                    # 25 tests
+python test_otis.py                                    # 27 tests
 cargo build --release --manifest-path otis-rs/Cargo.toml
 python capraz_test.py otis-rs/target/release/otis-dogrula          # cross-implementation test
 python fuzz_otis.py 20000 otis-rs/target/release/otis-dogrula      # fuzzing with malformed inputs
