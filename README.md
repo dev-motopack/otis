@@ -6,6 +6,8 @@
 
 OTIS is free, open-source encryption for two devices that share one secret. It was built for everyone, with no commercial goal, so that anyone can protect what matters to them and check exactly how that protection works.
 
+**[Watch it run in your browser](https://dev-motopack.github.io/otis/)**: a key is created on your device and never leaves it. You can see its 2048 values per second jumping in a secret order, lock a box, watch its lid turn every second, and try to open an old copy.
+
 > **⚠ Status: research prototype, not yet independently audited.**
 > The design and its security arguments are public in [DESIGN.md](DESIGN.md) and every claim is covered by tests, but no independent cryptographer has reviewed OTIS yet. Until that happens, do not rely on it as your only protection for life-critical secrets. The one exception is the one-time pad mode, whose security does not depend on any computational assumption. Please read [SECURITY.md](SECURITY.md) and help us find problems.
 

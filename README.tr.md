@@ -7,6 +7,8 @@ Tek sır. İki cihaz. Sonsuz senkronizasyon.
 
 OTIS, tek bir sırrı paylaşan iki cihaz için ücretsiz ve açık kaynak bir şifreleme aracıdır. Ticari bir amaç gütmeden, herkes için yapıldı. Böylece herkes kendisi için değerli olanı koruyabilir ve bu korumanın tam olarak nasıl işlediğini kendi gözüyle kontrol edebilir.
 
+**[Tarayıcında çalışırken izle](https://dev-motopack.github.io/otis/)**: anahtar senin cihazında oluşur ve oradan hiç çıkmaz. Saniyede 2048 değerin gizli bir düzende atlayışını görebilir, bir kutu kilitleyebilir, kapağının her saniye dönüşünü izleyebilir ve eski bir kopyayı açmayı deneyebilirsin.
+
 > **⚠ Durum: araştırma prototipi, henüz bağımsız olarak denetlenmedi.**
 > Tasarım ve güvenlik gerekçeleri [TASARIM.md](TASARIM.md) dosyasında herkese açık, her iddia testlerle doğrulanıyor. Ancak OTIS'i henüz bağımsız bir kriptograf incelemedi. Bu inceleme yapılana kadar, hayati sırların için OTIS'i tek korumanın olarak kullanma. Tek istisna gerçek OTP kipi; onun güvenliği hiçbir hesaplama varsayımına dayanmıyor. Lütfen [SECURITY.md](SECURITY.md) dosyasını oku ve sorunları bulmamıza yardım et.
 
