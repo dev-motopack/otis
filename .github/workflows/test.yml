@@ -29,3 +29,12 @@ jobs:
       - run: cargo build --release --locked --manifest-path otis-rs/Cargo.toml
       - run: python -B capraz_test.py otis-rs/target/release/otis-dogrula
       - run: python -B fuzz_otis.py 20000 otis-rs/target/release/otis-dogrula
+  proverif:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: "5"
+      - run: opam install -y proverif
+      - run: opam exec -- python3 proverif/kontrol.py
