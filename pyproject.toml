@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "otis-crypto"
+dynamic = ["version"]
+description = "OTIS - One Secret. Two Devices. Infinite Synchronization. Forward-secure vault, true one-time pad and offline messaging for two devices."
+readme = "README.md"
+requires-python = ">=3.8"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "OTIS contributors" }]
+keywords = ["encryption", "one-time pad", "forward secrecy", "cryptography"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Natural Language :: English",
+    "Natural Language :: Turkish",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security :: Cryptography",
+]
+
+[project.urls]
+Homepage = "https://github.com/dev-motopack/otis"
+"Live demo" = "https://dev-motopack.github.io/otis/"
+Design = "https://github.com/dev-motopack/otis/blob/main/DESIGN.md"
+Security = "https://github.com/dev-motopack/otis/blob/main/SECURITY.md"
+
+[project.scripts]
+otis = "otis:ana"
+
+[tool.setuptools]
+py-modules = ["otis"]
+
+[tool.setuptools.dynamic]
+version = { attr = "otis.__version__" }
