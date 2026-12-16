@@ -24,9 +24,15 @@ OTIS, tek bir sırrı paylaşan iki cihaz için ücretsiz ve açık kaynak bir �
 
 **Tek paragrafta nasıl çalışır.** Bir adım sayacı saniyede 2048 kez ileri gider ve asla geri dönmez. Gizli bir permütasyon her adımı 2²⁵⁶ konumluk bir uzayda tahmin edilemeyen bir konuma atar; böylece konumlar gizli bir düzende atlar ve hiçbiri tekrar etmez. Her adımın 512 bitlik değeri tek yönlü bir ağaçtan gelir: anahtar ilerlediğinde geçmiş değerler silinir ve bir daha hesaplanamaz. Kasada her kutunun kapağı anahtarla birlikte döner, bu yüzden anahtar ile kilit her an eşleşir ("Anahtar = Kilit"). Bir kutu kasadan çıkarılıp kasa döndürüldüğünde, o kutunun her yerde kalmış eski kopyaları (bir yedekte, çalınmış bir diskte) kalıcı olarak okunamaz hâle gelir; anahtar sonradan çalınsa bile. Hâlâ kasada duran bir kutu ise elbette güncel anahtarla açılır.
 
-## Gereksinimler
+## Kurulum
 
-Python 3.8 ya da üstü. Başka hiçbir paket gerekmez: OTIS yalnızca Python'un standart kütüphanesini kullanır, böylece aynı kod onlarca yıl sonra da çalıştırılabilir. Windows'ta `python` yerine `py` yazabilirsin. Komut satırı Türkçe ve İngilizce konuşur: dil, sistem dilini izler ya da `OTIS_LANG=tr` / `OTIS_LANG=en` ile seçilir. Her komutun Türkçe ve İngilizce adı vardır (`kilitle` = `lock`, `dondur` = `rotate`, …). Sürümü `python otis.py --version` gösterir.
+Python 3.8 ya da üstü. Başka hiçbir paket gerekmez: OTIS yalnızca Python'un standart kütüphanesini kullanır, böylece aynı kod onlarca yıl sonra da çalıştırılabilir.
+
+```sh
+pip install otis-crypto
+```
+
+Bu, `otis` komutunu kurar. OTIS tek bir dosya olduğu için kurmadan da çalıştırabilirsin: `otis.py` dosyasını indirip `otis` yerine `python otis.py` yaz. Aşağıdaki örnekler `python otis.py` kullanır. Windows'ta `python` yerine `py` yazabilirsin. Komut satırı Türkçe ve İngilizce konuşur: dil, sistem dilini izler ya da `OTIS_LANG=tr` / `OTIS_LANG=en` ile seçilir. Her komutun Türkçe ve İngilizce adı vardır (`kilitle` = `lock`, `dondur` = `rotate`, …). Sürümü `otis --version` gösterir.
 
 ## Kasa kipi
 

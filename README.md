@@ -2,16 +2,16 @@
 
 **One Secret. Two Devices. Infinite Synchronization.**
 
-<a href="https://dev-motopack.github.io/otis/"><img src="docs/kafes.svg" width="100%" alt="An OTIS key's secret positions jumping in a hidden order, step after step"></a>
+<a href="https://dev-motopack.github.io/otis/"><img src="https://raw.githubusercontent.com/dev-motopack/otis/main/docs/kafes.svg" width="100%" alt="An OTIS key's secret positions jumping in a hidden order, step after step"></a>
 
 Every dot is one step of an OTIS key: its position in a space of 2<sup>256</sup>, jumping forwards and backwards in a secret order and never repeating. What you see is a recording: the first 128 steps of a public demo key, computed by OTIS, slowed down 128 times and replayed as an 8-second loop. The loop repeats; the real key does not, and it takes 2048 steps per second. **[Run it live in your browser](https://dev-motopack.github.io/otis/)**: there a new key is created on your device and never leaves it, and you can lock a box and watch its lid turn.
 
-[Türkçe](README.tr.md) · [Design and security rationale](DESIGN.md) · [Security policy](SECURITY.md) · License: Apache-2.0
+[Türkçe](https://github.com/dev-motopack/otis/blob/main/README.tr.md) · [Design and security rationale](https://github.com/dev-motopack/otis/blob/main/DESIGN.md) · [Security policy](https://github.com/dev-motopack/otis/blob/main/SECURITY.md) · License: Apache-2.0
 
 OTIS is free, open-source encryption for two devices that share one secret. It was built for everyone, with no commercial goal, so that anyone can protect what matters to them and check exactly how that protection works.
 
 > **⚠ Status: research prototype, not yet independently audited.**
-> The design and its security arguments are public in [DESIGN.md](DESIGN.md) and every claim is covered by tests, but no independent cryptographer has reviewed OTIS yet. Until that happens, do not rely on it as your only protection for life-critical secrets. The one exception is the one-time pad mode, whose security does not depend on any computational assumption. Please read [SECURITY.md](SECURITY.md) and help us find problems.
+> The design and its security arguments are public in [DESIGN.md](https://github.com/dev-motopack/otis/blob/main/DESIGN.md) and every claim is covered by tests, but no independent cryptographer has reviewed OTIS yet. Until that happens, do not rely on it as your only protection for life-critical secrets. The one exception is the one-time pad mode, whose security does not depend on any computational assumption. Please read [SECURITY.md](https://github.com/dev-motopack/otis/blob/main/SECURITY.md) and help us find problems.
 
 ## Three modes
 
@@ -23,11 +23,17 @@ OTIS is free, open-source encryption for two devices that share one secret. It w
 
 **How it works, in one paragraph.** A step counter moves forward 2048 times per second and never goes back. A secret permutation throws each step to an unpredictable position in a space of 2²⁵⁶ positions, so positions jump around in a secret order and never repeat. Each step's 512-bit value comes from a one-way tree: once the key moves forward, past values are deleted and can never be computed again. In the vault, every box's lid turns together with the key, so the key and the lock always match ("Key = Lock"). Once a box is removed from the vault and the vault is rotated, every old copy of it left anywhere (in a backup, on a stolen disk) becomes permanently unreadable, even if the key is stolen later. A box that is still in the vault can, of course, be opened with the current key.
 
-## Requirements
+## Install
 
 Python 3.8 or newer. No other packages: OTIS uses only the Python standard library, so the same code can still be run decades from now.
 
-The command-line interface speaks English and Turkish. The language follows your system language, or set it with `OTIS_LANG=en` or `OTIS_LANG=tr`. Every command has an English and a Turkish name (`lock` = `kilitle`, `rotate` = `dondur`, …); code comments are in Turkish. `python otis.py --version` shows the version.
+```sh
+pip install otis-crypto
+```
+
+This installs the `otis` command. OTIS is a single file, so you can also run it without installing: download `otis.py` and use `python otis.py` instead of `otis`. The examples below use `python otis.py`.
+
+The command-line interface speaks English and Turkish. The language follows your system language, or set it with `OTIS_LANG=en` or `OTIS_LANG=tr`. Every command has an English and a Turkish name (`lock` = `kilitle`, `rotate` = `dondur`, …); code comments are in Turkish. `otis --version` shows the version.
 
 ## Vault mode
 
@@ -72,14 +78,14 @@ python capraz_test.py otis-rs/target/release/otis-dogrula          # cross-imple
 python fuzz_otis.py 20000 otis-rs/target/release/otis-dogrula      # fuzzing with malformed inputs
 ```
 
-- **Second implementation.** `otis-rs/` is a second implementation in Rust, written from [DESIGN.md](DESIGN.md) alone without reusing the Python code. It reproduces the test vectors and opens every box, channel message and one-time pad message that the Python version creates, including password-protected files and boxes rotated 40 years ahead. Both implementations come from the same project, so their independence is limited; implementations by other people are very welcome.
+- **Second implementation.** `otis-rs/` is a second implementation in Rust, written from [DESIGN.md](https://github.com/dev-motopack/otis/blob/main/DESIGN.md) alone without reusing the Python code. It reproduces the test vectors and opens every box, channel message and one-time pad message that the Python version creates, including password-protected files and boxes rotated 40 years ahead. Both implementations come from the same project, so their independence is limited; implementations by other people are very welcome.
 - **Fuzzing.** `fuzz_otis.py` feeds OTIS corrupted boxes, messages and key files (bit flips, truncation, splicing, extreme header values, random bytes). The only acceptable outcomes are a clean rejection or, for an unchanged input, the exact original content. In 200,000 attempts, with 6,000 of them also given to the Rust implementation, there were no findings.
-- **Automated protocol verification.** The message and vault protocols are modeled in ProVerif (`proverif/`). It proves forward secrecy, integrity and authentication with replay protection, and finds exactly the attacks the documentation lists as known limits. See [DESIGN.md](DESIGN.md), section 8.
+- **Automated protocol verification.** The message and vault protocols are modeled in ProVerif (`proverif/`). It proves forward secrecy, integrity and authentication with replay protection, and finds exactly the attacks the documentation lists as known limits. See [DESIGN.md](https://github.com/dev-motopack/otis/blob/main/DESIGN.md), section 8.
 - All of this runs automatically on Windows, macOS and Linux for every change (see the Actions tab). `test_vektorleri.json` holds fixed test vectors that can be recomputed with nothing but `hmac` and `hashlib`.
 
 ## Contributing
 
-OTIS becomes trustworthy only when many people try to break it and fail. Reviews, attacks, second implementations and translations are all welcome. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md); open an issue for everything else.
+OTIS becomes trustworthy only when many people try to break it and fail. Reviews, attacks, second implementations and translations are all welcome. Report vulnerabilities privately as described in [SECURITY.md](https://github.com/dev-motopack/otis/blob/main/SECURITY.md); open an issue for everything else.
 
 ## License
 
