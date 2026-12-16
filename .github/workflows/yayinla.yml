@@ -6,7 +6,8 @@ name: publish
 # Every release is signed and can be checked by anyone:
 # - the wheel is built with the commit's time as its timestamp, so rebuilding the same
 #   commit gives the same file bit for bit (checked below in a second, separate build);
-# - GitHub records a signed build provenance attestation for every file (gh attestation verify);
+# - GitHub records a signed build provenance attestation for every file (gh attestation verify),
+#   including the ready-built Rust programs for Linux, Windows and macOS;
 # - PyPI receives its own attestation through Trusted Publishing.
 on:
   release:
@@ -52,6 +53,36 @@ jobs:
         with:
           name: dist
           path: dist/
+  rust:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            ad: linux-x86_64
+          - os: windows-latest
+            ad: windows-x86_64.exe
+          - os: macos-latest
+            ad: macos-arm64
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build --release --locked --manifest-path otis-rs/Cargo.toml
+      - name: Name the program by platform
+        shell: bash
+        run: |
+          mkdir dist-rs
+          cp otis-rs/target/release/otis-rs$([ "$RUNNER_OS" = Windows ] && echo .exe) "dist-rs/otis-rs-${{ matrix.ad }}"
+      - uses: actions/attest@v4
+        with:
+          subject-path: "dist-rs/*"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rust-${{ matrix.ad }}
+          path: dist-rs/
   pypi:
     needs: build
     runs-on: ubuntu-latest
@@ -65,7 +96,7 @@ jobs:
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
   github-release:
-    needs: build
+    needs: [build, rust]
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
     permissions:
@@ -73,8 +104,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: dist
           path: dist/
+          merge-multiple: true
       - name: Attach the same files to the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

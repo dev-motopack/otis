@@ -20,16 +20,24 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -B test_otis.py
   capraz-ve-fuzz:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: cargo build --release --locked --manifest-path otis-rs/Cargo.toml
-      - run: python -B capraz_test.py otis-rs/target/release/otis-dogrula
-      - run: python -B fuzz_otis.py 20000 otis-rs/target/release/otis-dogrula
-      - run: node docs/test-cekirdek.js
+      - run: python -B capraz_test.py otis-rs/target/release/otis-rs
+      - if: runner.os == 'Linux'
+        run: cargo clippy --release --locked --manifest-path otis-rs/Cargo.toml -- -D warnings
+      - if: runner.os == 'Linux'
+        run: python -B fuzz_otis.py 20000 otis-rs/target/release/otis-rs
+      - if: runner.os == 'Linux'
+        run: node docs/test-cekirdek.js
   proverif:
     runs-on: ubuntu-latest
     steps:

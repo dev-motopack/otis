@@ -69,16 +69,27 @@ python otis.py gonder A.kanal                    # mesajı yaz, göndereceğin t
 python otis.py al B.kanal "<mesaj>"              # yalnızca bir kez açılır, mesajlar karışık sırayla gelse de
 ```
 
+## Rust programı
+
+`otis-rs/` klasöründe OTIS'in Rust ile yazılmış, tam özellikli ikinci bir uygulaması var. Komutları ve dosya biçimleri aynıdır: bir cihaz Python sürümünü, diğeri Rust sürümünü kullanabilir. Python'dan farklı olarak sırları işi biter bitmez bellekten siler ve her mühür karşılaştırmasını sabit sürede yapar. Rust kuruluysa:
+
+```sh
+cargo build --release --manifest-path otis-rs/Cargo.toml    # -> otis-rs/target/release/otis-rs
+otis-rs/target/release/otis-rs anahtar benim.key --parola
+```
+
+Python sürümünden farkları: `izle` komutu yoktur ve zamanlar UTC olarak gösterilir. Otomatik testler için parola `OTIS_PAROLA` ortam değişkeniyle de verilebilir; aynı kullanıcının diğer programları onu okuyabilir, bu yüzden gerçek sırlar için kullanma. Bellekten silme elden gelenin en iyisidir: işletim sistemi bir sırrı önceden takas dosyasına kopyalamış olabilir.
+
 ## Kendin doğrula
 
 ```sh
 python test_otis.py                                    # 27 test
 cargo build --release --manifest-path otis-rs/Cargo.toml
-python capraz_test.py otis-rs/target/release/otis-dogrula          # çapraz uygulama testi
-python fuzz_otis.py 20000 otis-rs/target/release/otis-dogrula      # bozuk girdilerle fuzz testi
+python capraz_test.py otis-rs/target/release/otis-rs          # çapraz uygulama testi, iki yönde
+python fuzz_otis.py 20000 otis-rs/target/release/otis-rs      # bozuk girdilerle fuzz testi
 ```
 
-- **İkinci uygulama.** `otis-rs/` klasöründe Rust ile yazılmış ikinci bir uygulama var. Python kodu kullanılmadan, yalnızca [TASARIM.md](TASARIM.md) dosyasındaki tanımdan yazıldı. Test vektörlerini birebir üretir ve Python sürümünün oluşturduğu her kutuyu, kanal mesajını ve OTP mesajını açar; parolalı dosyalar ve 40 yıl ileriye döndürülmüş kutular da dahil. İki uygulama da aynı projeden çıktığı için bağımsızlıkları sınırlıdır; başkalarının yazacağı uygulamalar memnuniyetle karşılanır.
+- **İkinci uygulama.** `otis-rs/`, Python kodu kullanılmadan yalnızca [TASARIM.md](TASARIM.md) dosyasındaki tanımdan yazıldı. Çapraz test Windows, macOS ve Linux'ta iki yönde çalışır: Rust, Python'un oluşturduğu her kutuyu, kanal mesajını ve OTP mesajını açar (parolalı dosyalar ve 40 yıl ileriye döndürülmüş kutular dahil); Python da Rust'ın oluşturduğu her şeyi açar; iki taraf da diğerinin yarıda bıraktığı döndürmeyi tamamlar; aynı kanaldan aynı anda gönderen Python ve Rust işlemleri asla aynı değeri kullanmaz. İki uygulama da aynı projeden çıktığı için bağımsızlıkları sınırlıdır; başkalarının yazacağı uygulamalar memnuniyetle karşılanır.
 - **Fuzz testi.** `fuzz_otis.py`, OTIS'e bozulmuş kutular, mesajlar ve anahtar dosyaları verir: bit çevirme, kırpma, parça aktarma, başlık alanlarında uç değerler, rastgele baytlar. Kabul edilen tek sonuçlar düzgün bir ret ya da, girdi değişmediyse, birebir özgün içeriktir. 200.000 denemede, bunların 6.000'i Rust uygulamasına da verilerek, hiç bulgu çıkmadı.
 - **Protokolün otomatik doğrulanması.** Mesaj ve kasa protokolleri ProVerif ile modellendi (`proverif/`). İleri gizlilik, bütünlük ve tekrar korumalı kimlik doğrulama kanıtlanıyor; araç, belgelerde bilinen sınır olarak listelenen saldırıları da birebir buluyor. Bkz. [TASARIM.md](TASARIM.md), 8. bölüm.
 - Bunların hepsi her değişiklikte Windows, macOS ve Linux'ta otomatik olarak çalışır (Actions sekmesine bak). `test_vektorleri.json` dosyasındaki sabit test vektörleri yalnızca `hmac` ve `hashlib` ile yeniden hesaplanabilir.

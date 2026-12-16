@@ -70,16 +70,27 @@ python otis.py send A.kanal                        # type a message, get one lin
 python otis.py receive B.kanal "<message>"         # opens exactly once, even if messages arrive out of order
 ```
 
+## Rust program
+
+`otis-rs/` is a second, complete implementation of OTIS in Rust, with the same commands and the same file formats: one device can use the Python version and the other the Rust version. Unlike Python, it erases secrets from memory as soon as they are no longer needed and compares every tag in constant time. With Rust installed:
+
+```sh
+cargo build --release --manifest-path otis-rs/Cargo.toml    # -> otis-rs/target/release/otis-rs
+otis-rs/target/release/otis-rs key my.key --password
+```
+
+Differences from the Python version: there is no `watch` command, and times are shown in UTC. For automated tests a password can also be given in the `OTIS_PAROLA` environment variable; other programs of the same user may be able to read it, so do not use it for real secrets. Erasing memory is best effort: the operating system may already have copied a secret to its swap file.
+
 ## Verify it yourself
 
 ```sh
 python test_otis.py                                    # 27 tests
 cargo build --release --manifest-path otis-rs/Cargo.toml
-python capraz_test.py otis-rs/target/release/otis-dogrula          # cross-implementation test
-python fuzz_otis.py 20000 otis-rs/target/release/otis-dogrula      # fuzzing with malformed inputs
+python capraz_test.py otis-rs/target/release/otis-rs          # cross-implementation test, both directions
+python fuzz_otis.py 20000 otis-rs/target/release/otis-rs      # fuzzing with malformed inputs
 ```
 
-- **Second implementation.** `otis-rs/` is a second implementation in Rust, written from [DESIGN.md](https://github.com/dev-motopack/otis/blob/main/DESIGN.md) alone without reusing the Python code. It reproduces the test vectors and opens every box, channel message and one-time pad message that the Python version creates, including password-protected files and boxes rotated 40 years ahead. Both implementations come from the same project, so their independence is limited; implementations by other people are very welcome.
+- **Second implementation.** `otis-rs/` is written from [DESIGN.md](https://github.com/dev-motopack/otis/blob/main/DESIGN.md) alone without reusing the Python code. The cross-implementation test runs in both directions on Windows, macOS and Linux: Rust opens every box, channel message and one-time pad message that Python creates (including password-protected files and boxes rotated 40 years ahead), Python opens everything Rust creates, either side completes a rotation the other left unfinished, and Python and Rust processes sending on the same channel at the same moment never use the same value. Both implementations come from the same project, so their independence is limited; implementations by other people are very welcome.
 - **Fuzzing.** `fuzz_otis.py` feeds OTIS corrupted boxes, messages and key files (bit flips, truncation, splicing, extreme header values, random bytes). The only acceptable outcomes are a clean rejection or, for an unchanged input, the exact original content. In 200,000 attempts, with 6,000 of them also given to the Rust implementation, there were no findings.
 - **Automated protocol verification.** The message and vault protocols are modeled in ProVerif (`proverif/`). It proves forward secrecy, integrity and authentication with replay protection, and finds exactly the attacks the documentation lists as known limits. See [DESIGN.md](https://github.com/dev-motopack/otis/blob/main/DESIGN.md), section 8.
 - All of this runs automatically on Windows, macOS and Linux for every change (see the Actions tab). `test_vektorleri.json` holds fixed test vectors that can be recomputed with nothing but `hmac` and `hashlib`.

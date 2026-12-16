@@ -32,7 +32,7 @@ Only the latest commit on the `main` branch is supported.
 Every release after 0.1.0 can be checked in three independent ways, so that nobody can pass off a modified package as OTIS:
 
 1. **PyPI attestation.** The package is uploaded by this repository's own workflow through Trusted Publishing, with no stored password or token. On [pypi.org/project/otis-crypto](https://pypi.org/project/otis-crypto/) the files show that they were published from `dev-motopack/otis`.
-2. **GitHub attestation.** Every file attached to a GitHub release carries a signed build provenance attestation. Check a downloaded file with the GitHub CLI:
+2. **GitHub attestation.** Every file attached to a GitHub release, including the ready-built Rust programs for Linux, Windows and macOS, carries a signed build provenance attestation. Check a downloaded file with the GitHub CLI:
 
    ```sh
    gh attestation verify otis_crypto-<version>-py3-none-any.whl --repo dev-motopack/otis
@@ -77,7 +77,7 @@ Yalnızca `main` dalındaki en son commit desteklenir.
 0.1.0'dan sonraki her sürüm birbirinden bağımsız üç yoldan denetlenebilir; böylece kimse değiştirilmiş bir paketi OTIS diye dağıtamaz:
 
 1. **PyPI kanıtı.** Paket, hiçbir parola ya da anahtar saklanmadan, Trusted Publishing ile bu reponun kendi iş akışı tarafından yüklenir. [pypi.org/project/otis-crypto](https://pypi.org/project/otis-crypto/) sayfasında dosyaların `dev-motopack/otis` reposundan yayımlandığı görünür.
-2. **GitHub kanıtı.** Bir GitHub sürümüne eklenen her dosya imzalı bir derleme kökeni kanıtı taşır. İndirdiğin dosyayı GitHub komut satırı aracıyla denetle:
+2. **GitHub kanıtı.** Bir GitHub sürümüne eklenen her dosya, Linux, Windows ve macOS için hazır derlenmiş Rust programları da dahil, imzalı bir derleme kökeni kanıtı taşır. İndirdiğin dosyayı GitHub komut satırı aracıyla denetle:
 
    ```sh
    gh attestation verify otis_crypto-<sürüm>-py3-none-any.whl --repo dev-motopack/otis

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Fuzz testi: OTIS'e bozuk ve rastgele girdilerle saldırır.
 
-  python fuzz_otis.py [deneme sayısı] [otis-dogrula yolu (isteğe bağlı)]
+  python fuzz_otis.py [deneme sayısı] [otis-rs yolu (isteğe bağlı)]
 
 Her denemede geçerli bir kutu, kanal mesajı, OTP mesajı ya da anahtar dosyası
 rastgele bozulur (bit çevirme, bayt değiştirme, kırpma, ekleme, başka bir
