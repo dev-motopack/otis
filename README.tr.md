@@ -18,7 +18,7 @@ OTIS, tek bir sırrı paylaşan iki cihaz için ücretsiz ve açık kaynak bir �
 | **Gerçek OTP** | Küçük sırlar: parola, kurtarma kelimeleri, kodlar | Hiçbir hesaplama varsayımı yok; Shannon'ın mükemmel gizliliği |
 | **Mesaj** | İki cihaz arasında herhangi bir taşıyıcıyla (e-posta, sohbet, USB) iletişim; ağ kodu yok | HMAC-SHA512'nin sözde rastgele bir fonksiyon olması |
 
-**Tek paragrafta nasıl çalışır.** Bir adım sayacı saniyede 2048 kez ileri gider ve asla geri dönmez. Gizli bir permütasyon her adımı 2²⁵⁶ konumluk bir uzayda tahmin edilemeyen bir konuma atar; böylece konumlar gizli bir düzende atlar ve hiçbiri tekrar etmez. Her adımın 512 bitlik değeri tek yönlü bir ağaçtan gelir: anahtar ilerlediğinde geçmiş değerler silinir ve bir daha hesaplanamaz. Kasada her kutunun kapağı anahtarla birlikte döner, bu yüzden anahtar ile kilit her an eşleşir ("Anahtar = Kilit"). Bir kutunun çalınmış eski kopyası, bugünkü anahtarla açılamaz.
+**Tek paragrafta nasıl çalışır.** Bir adım sayacı saniyede 2048 kez ileri gider ve asla geri dönmez. Gizli bir permütasyon her adımı 2²⁵⁶ konumluk bir uzayda tahmin edilemeyen bir konuma atar; böylece konumlar gizli bir düzende atlar ve hiçbiri tekrar etmez. Her adımın 512 bitlik değeri tek yönlü bir ağaçtan gelir: anahtar ilerlediğinde geçmiş değerler silinir ve bir daha hesaplanamaz. Kasada her kutunun kapağı anahtarla birlikte döner, bu yüzden anahtar ile kilit her an eşleşir ("Anahtar = Kilit"). Bir kutu kasadan çıkarılıp kasa döndürüldüğünde, o kutunun her yerde kalmış eski kopyaları (bir yedekte, çalınmış bir diskte) kalıcı olarak okunamaz hâle gelir; anahtar sonradan çalınsa bile. Hâlâ kasada duran bir kutu ise elbette güncel anahtarla açılır.
 
 ## Gereksinimler
 
@@ -69,6 +69,7 @@ python fuzz_otis.py 20000 otis-rs/target/release/otis-dogrula      # bozuk girdi
 
 - **İkinci uygulama.** `otis-rs/` klasöründe Rust ile yazılmış ikinci bir uygulama var. Python kodu kullanılmadan, yalnızca [TASARIM.md](TASARIM.md) dosyasındaki tanımdan yazıldı. Test vektörlerini birebir üretir ve Python sürümünün oluşturduğu her kutuyu, kanal mesajını ve OTP mesajını açar; parolalı dosyalar ve 40 yıl ileriye döndürülmüş kutular da dahil. İki uygulama da aynı projeden çıktığı için bağımsızlıkları sınırlıdır; başkalarının yazacağı uygulamalar memnuniyetle karşılanır.
 - **Fuzz testi.** `fuzz_otis.py`, OTIS'e bozulmuş kutular, mesajlar ve anahtar dosyaları verir: bit çevirme, kırpma, parça aktarma, başlık alanlarında uç değerler, rastgele baytlar. Kabul edilen tek sonuçlar düzgün bir ret ya da, girdi değişmediyse, birebir özgün içeriktir. 200.000 denemede, bunların 6.000'i Rust uygulamasına da verilerek, hiç bulgu çıkmadı.
+- **Protokolün otomatik doğrulanması.** Mesaj ve kasa protokolleri ProVerif ile modellendi (`proverif/`). İleri gizlilik, bütünlük ve tekrar korumalı kimlik doğrulama kanıtlanıyor; araç, belgelerde bilinen sınır olarak listelenen saldırıları da birebir buluyor. Bkz. [TASARIM.md](TASARIM.md), 8. bölüm.
 - Bunların hepsi her değişiklikte Windows, macOS ve Linux'ta otomatik olarak çalışır (Actions sekmesine bak). `test_vektorleri.json` dosyasındaki sabit test vektörleri yalnızca `hmac` ve `hashlib` ile yeniden hesaplanabilir.
 
 ## Katkı

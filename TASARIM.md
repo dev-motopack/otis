@@ -42,7 +42,7 @@ SİHİR 8 | kimlik 16 | kutu_id 32 | konum p 32 | tuz n 32 | sarılı CK 64 | ka
 **Tek varsayım (A1):** HMAC-SHA512, rastgele bir anahtarla kullanıldığında sözde rastgele bir fonksiyondur (PRF).
 
 1. **Permütasyon (PRP).** PRF turlu Feistel ağı, Luby–Rackoff (1988) teoremine göre 4 turdan itibaren güçlü bir sözde rastgele permütasyondur. Bu tasarımda 8 tur kullanılıyor. 40 yılda kullanılan yaklaşık 2⁴² adım için ayırt etme sınırı ihmal edilebilir: `q²/2¹²⁸ ≈ 2⁻⁴⁴`.
-2. **İleri gizlilik.** Ağaç bir GGM yapısıdır (Goldreich–Goldwasser–Micali, 1986). A1 altında, saklanan düğümleri bilen biri için silinmiş yapraklar rastgeleden ayırt edilemez. Bu, ileri güvenli üreteçlerin standart gerekçesidir (Bellare–Yee, 2003). Sonuç: anahtarın bugünkü durumunu ele geçiren, bir kutunun döndürmeden önceki eski kopyasını açamaz (`test_dondurme…`).
+2. **İleri gizlilik.** Ağaç bir GGM yapısıdır (Goldreich–Goldwasser–Micali, 1986). A1 altında, saklanan düğümleri bilen biri için silinmiş yapraklar rastgeleden ayırt edilemez. Bu, ileri güvenli üreteçlerin standart gerekçesidir (Bellare–Yee, 2003). Sonuç: anahtarın bugünkü durumunu ele geçiren, bir kutunun döndürmeden önceki eski kopyasını açamaz (`test_dondurme…`). Kesin ifadeyle: bu, eski kopyaları ve artık kasada olmayan kutuları korur. Hâlâ kasada duran bir kutunun güncel kopyası ise, içeriği aynı olduğu için, güncel anahtarla açılır; böyle olması da gerekir.
 3. **Gizlilik.** Hibrit oyunlarda önce `V(i)`, sonra kapak pedi, sonra gövde pedi gerçek rastgele değerlerle değiştirilir. Bu noktada hem kapak hem gövde tam bir One-Time Pad olur. Toplam fark, PRF avantajlarının toplamı ile tuz çakışması olasılığıyla sınırlıdır: `q²/2²⁵⁷`.
 4. **Bütünlük.** 512 bitlik iki mühür (kapak ve gövde) var. Tek bir bit değişikliği bile yakalanır; sahte mühür tutturma olasılığı deneme başına 2⁻⁵¹². Kapak mührü gövde mührünü kapsadığı için kapak başka bir kutunun gövdesine taşınamaz.
 5. **Kaba kuvvet.** Sırları klasik yolla bulmak 2⁵¹² deneme gerektirir. Kuantum (Grover) ile yaklaşık 2²⁵⁶ ardışık adım gerekir; saniyede 10⁹ adımla bu ≈ 3,7 × 10⁶⁰ yıl eder.
@@ -130,6 +130,19 @@ Matematik doğru olsa bile uygulama hataları bir sistemi kırabilir. Aşağıda
 
 **Fuzz testi (`fuzz_otis.py`).** Geçerli kutular, mesajlar, OTP mesajları ve anahtar dosyaları rastgele bozulur. Kabul edilen tek sonuçlar düzgün bir ret ya da, girdi değişmediyse, birebir özgün içeriktir. İlk tur, bozuk bir anahtar ya da kanal dosyasının düzgün bir hata yerine Python hata dökümüyle çöktüğünü buldu; bu düzeltildi. Ardından 200.000 deneme (6.000'i Rust uygulamasına da verildi) hiç bulgu çıkarmadı. 20.000 denemelik bir tur otomatik denetimlerin parçasıdır.
 
+**Protokolün otomatik doğrulanması (`proverif/`).** Mesaj ve kasa protokolleri, ağın tamamını kontrol eden bir saldırgana karşı saldırı arayan standart bir araç olan ProVerif ile modellendi (Dolev–Yao modeli; HMAC tek yönlü fonksiyon). `kontrol.py` her değişiklikte bütün modelleri çalıştırır ve sonuçları modelin içine yazılmış beklenen sonuçlarla karşılaştırır; beklenen saldırılar dahil. Her şeyi "kanıtlayan" bir model boş olabilir; bu yüzden her modelde, saldırı bulunması *gereken* bir senaryo da vardır.
+
+| Model | Özellik | Sonuç |
+|---|---|---|
+| `kasa.pv` | Kasadan çıkarılmış bir kutunun eski kopyası, güncel anahtar durumu sonradan ele geçse bile gizli kalır (ileri gizlilik) | kanıtlandı |
+| `kasa.pv` | Hâlâ kasada duran bir kutunun güncel kopyası, güncel anahtarla açılır | saldırı bulundu, beklendiği gibi |
+| `kasa.pv` | Açılan her içerik gerçekten kilitlenmiştir (bütünlük) | kanıtlandı |
+| `mesaj.pv` | Açılmış mesajlar, iki cihazın durumu sonradan ele geçse bile gizli kalır (ileri gizlilik) | kanıtlandı |
+| `mesaj.pv` | Yolda olan bir mesaj, alıcı ele geçerse açığa çıkar (6. bölümdeki sınır) | saldırı bulundu, beklendiği gibi |
+| `mesaj.pv` | Kabul edilen her mesaj karşı cihaz tarafından gönderilmiştir ve yalnızca bir kez kabul edilir (kimlik doğrulama, tekrar yok) | kanıtlandı |
+
+Gerçek OTP kipi sembolik olarak modellenmedi: güvenliği bilgi kuramsaldır ve Shannon'ın kanıtına dayanır; bu, sembolik bir modelden daha güçlü bir güvencedir.
+
 ## Kaynaklar
 
 - Shannon, C. E. (1949). Communication Theory of Secrecy Systems. *Bell System Technical Journal*, 28(4).
@@ -137,5 +150,6 @@ Matematik doğru olsa bile uygulama hataları bir sistemi kırabilir. Aşağıda
 - Goldreich, O., Goldwasser, S., Micali, S. (1986). How to construct random functions. *Journal of the ACM*, 33(4).
 - Luby, M., Rackoff, C. (1988). How to construct pseudorandom permutations from pseudorandom functions. *SIAM Journal on Computing*, 17(2).
 - Bellare, M., Canetti, R., Krawczyk, H. (1996). Keying hash functions for message authentication. *CRYPTO '96*.
+- Blanchet, B. (2001). An efficient cryptographic protocol verifier based on Prolog rules. *CSFW 2001*.
 - Bellare, M., Yee, B. (2003). Forward-security in private-key cryptography. *CT-RSA 2003*.
 - Green, M. D., Miers, I. (2015). Forward secure asynchronous messaging from puncturable encryption. *IEEE S&P 2015*.

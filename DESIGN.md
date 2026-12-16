@@ -41,7 +41,7 @@ MAGIC 8 | key id 16 | box_id 32 | position p 32 | salt n 32 | wrapped CK 64 | li
 **Single assumption (A1):** HMAC-SHA512 with a random key is a pseudorandom function (PRF).
 
 1. **Permutation (PRP).** By the Luby–Rackoff theorem (1988), a Feistel network with PRF rounds is a strong pseudorandom permutation from 4 rounds on. OTIS uses 8. For the roughly 2⁴² steps used in 40 years, the distinguishing bound `q²/2¹²⁸ ≈ 2⁻⁴⁴` is negligible.
-2. **Forward secrecy.** The tree is a GGM construction (Goldreich–Goldwasser–Micali, 1986). Under A1, deleted leaves are indistinguishable from random to anyone who knows the stored nodes. This is the standard argument for forward-secure generators (Bellare–Yee, 2003). Consequence: whoever captures the key's current state cannot open an old copy of a box taken before the rotation (`test_dondurme…`).
+2. **Forward secrecy.** The tree is a GGM construction (Goldreich–Goldwasser–Micali, 1986). Under A1, deleted leaves are indistinguishable from random to anyone who knows the stored nodes. This is the standard argument for forward-secure generators (Bellare–Yee, 2003). Consequence: whoever captures the key's current state cannot open an old copy of a box taken before the rotation (`test_dondurme…`). Precisely: this protects old copies and boxes that are no longer in the vault. The current copy of a box that is still in the vault opens with the current key, as it must, because its content is the same.
 3. **Secrecy.** In a sequence of hybrid games, first `V(i)`, then the lid pad, then the body pad are replaced with truly random values. At that point both lid and body are one-time pads. The total difference is bounded by the sum of PRF advantages plus the salt-collision probability `q²/2²⁵⁷`.
 4. **Integrity.** There are two 512-bit tags (lid and body). A single flipped bit is detected; the chance of guessing a valid tag is 2⁻⁵¹² per attempt. Because the lid tag covers the body tag, a lid cannot be moved onto another box's body.
 5. **Brute force.** Finding the secrets classically takes 2⁵¹² trials. With a quantum computer (Grover) it takes about 2²⁵⁶ sequential steps; at 10⁹ steps per second that is ≈ 3.7 × 10⁶⁰ years.
@@ -129,6 +129,19 @@ The position and value in `test_vektorleri.json` were verified by recomputing th
 
 **Fuzzing (`fuzz_otis.py`).** Valid boxes, messages, pad messages and key files are corrupted at random. The only acceptable outcomes are a clean rejection or, for an unchanged input, the exact original content. The first run found that a corrupted key or channel file crashed with a Python traceback instead of a clean error; this was fixed. Afterwards, 200,000 attempts (6,000 also given to the Rust implementation) produced no findings. A run of 20,000 attempts is part of the automatic checks.
 
+**Automated protocol verification (`proverif/`).** The message and vault protocols are modeled in ProVerif, a standard tool that searches for attacks by an adversary who controls the whole network (Dolev–Yao model, HMAC as a one-way function). `kontrol.py` runs every model on each change and compares the results with the expected ones written in the model, including expected attacks. A model that "proves" everything could be empty, so each model also contains a scenario where an attack *must* be found.
+
+| Model | Property | Result |
+|---|---|---|
+| `kasa.pv` | An old copy of a box removed from the vault stays secret even if the current key state is captured later (forward secrecy) | proved |
+| `kasa.pv` | The current copy of a box still in the vault opens with the current key | attack found, as expected |
+| `kasa.pv` | Every opened content was really locked (integrity) | proved |
+| `mesaj.pv` | Opened messages stay secret even if both devices' states are captured later (forward secrecy) | proved |
+| `mesaj.pv` | A message still in transit is exposed if the receiver is captured (the limit in section 6) | attack found, as expected |
+| `mesaj.pv` | Every accepted message was sent exactly once by the other device (authentication, no replay) | proved |
+
+The one-time pad mode is not modeled symbolically: its security is information-theoretic and rests on Shannon's proof, which is stronger than a symbolic model.
+
 ## References
 
 - Shannon, C. E. (1949). Communication Theory of Secrecy Systems. *Bell System Technical Journal*, 28(4).
@@ -136,5 +149,6 @@ The position and value in `test_vektorleri.json` were verified by recomputing th
 - Goldreich, O., Goldwasser, S., Micali, S. (1986). How to construct random functions. *Journal of the ACM*, 33(4).
 - Luby, M., Rackoff, C. (1988). How to construct pseudorandom permutations from pseudorandom functions. *SIAM Journal on Computing*, 17(2).
 - Bellare, M., Canetti, R., Krawczyk, H. (1996). Keying hash functions for message authentication. *CRYPTO '96*.
+- Blanchet, B. (2001). An efficient cryptographic protocol verifier based on Prolog rules. *CSFW 2001*.
 - Bellare, M., Yee, B. (2003). Forward-security in private-key cryptography. *CT-RSA 2003*.
 - Green, M. D., Miers, I. (2015). Forward secure asynchronous messaging from puncturable encryption. *IEEE S&P 2015*.

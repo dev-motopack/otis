@@ -17,7 +17,7 @@ OTIS is free, open-source encryption for two devices that share one secret. It w
 | **True one-time pad** | Small secrets: passwords, seed phrases, codes | Nothing computational. Shannon's perfect secrecy |
 | **Messages** | Two devices talking over any carrier (email, chat, USB), no network code | HMAC-SHA512 being a pseudorandom function |
 
-**How it works, in one paragraph.** A step counter moves forward 2048 times per second and never goes back. A secret permutation throws each step to an unpredictable position in a space of 2²⁵⁶ positions, so positions jump around in a secret order and never repeat. Each step's 512-bit value comes from a one-way tree: once the key moves forward, past values are deleted and can never be computed again. In the vault, every box's lid turns together with the key, so the key and the lock always match ("Key = Lock"). A stolen copy of an old box is useless against today's key.
+**How it works, in one paragraph.** A step counter moves forward 2048 times per second and never goes back. A secret permutation throws each step to an unpredictable position in a space of 2²⁵⁶ positions, so positions jump around in a secret order and never repeat. Each step's 512-bit value comes from a one-way tree: once the key moves forward, past values are deleted and can never be computed again. In the vault, every box's lid turns together with the key, so the key and the lock always match ("Key = Lock"). Once a box is removed from the vault and the vault is rotated, every old copy of it left anywhere (in a backup, on a stolen disk) becomes permanently unreadable, even if the key is stolen later. A box that is still in the vault can, of course, be opened with the current key.
 
 ## Requirements
 
@@ -70,6 +70,7 @@ python fuzz_otis.py 20000 otis-rs/target/release/otis-dogrula      # fuzzing wit
 
 - **Second implementation.** `otis-rs/` is a second implementation in Rust, written from [DESIGN.md](DESIGN.md) alone without reusing the Python code. It reproduces the test vectors and opens every box, channel message and one-time pad message that the Python version creates, including password-protected files and boxes rotated 40 years ahead. Both implementations come from the same project, so their independence is limited; implementations by other people are very welcome.
 - **Fuzzing.** `fuzz_otis.py` feeds OTIS corrupted boxes, messages and key files (bit flips, truncation, splicing, extreme header values, random bytes). The only acceptable outcomes are a clean rejection or, for an unchanged input, the exact original content. In 200,000 attempts, with 6,000 of them also given to the Rust implementation, there were no findings.
+- **Automated protocol verification.** The message and vault protocols are modeled in ProVerif (`proverif/`). It proves forward secrecy, integrity and authentication with replay protection, and finds exactly the attacks the documentation lists as known limits. See [DESIGN.md](DESIGN.md), section 8.
 - All of this runs automatically on Windows, macOS and Linux for every change (see the Actions tab). `test_vektorleri.json` holds fixed test vectors that can be recomputed with nothing but `hmac` and `hashlib`.
 
 ## Contributing
