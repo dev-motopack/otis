@@ -240,13 +240,13 @@ const maske = (b, n) => OTIS.hex(b.subarray(0, n)) + '<span class="gizli"> •�
 
 const N = 2048;                                   // grafikte son bir saniye
 const durum = { a: null, son: 0n, konumlar: new Float64Array(N), yazilan: 0, geri: 0, toplam: 0, onceki: null,
-                gorulen: new Set(), tekrar: 0, saniyeBas: performance.now(), buSaniye: 0, sonSaniye: 0,
+                gorulen: new Set(), tekrar: 0, saniyeBas: null, buSaniye: 0, sonSaniye: 0,
                 kutu: null, eski: null, silinen: 0n };
 
 function anahtarOlustur() {
   durum.a = OTIS.Anahtar.yeni();
   Object.assign(durum, { son: -1n, yazilan: 0, geri: 0, toplam: 0, onceki: null, gorulen: new Set(), tekrar: 0,
-                         kutu: null, eski: null, silinen: 0n });
+                         kutu: null, eski: null, silinen: 0n, saniyeBas: null, buSaniye: 0 });
   $("kimlik").textContent = OTIS.hex(durum.a.kimlik);
   $("kutu").hidden = true; $("dondurBolum").hidden = true; $("sonuc").hidden = true;
 }
@@ -273,8 +273,14 @@ function adimla() {
     durum.buSaniye++;
   }
   durum.son = hedef;
+  // Ölçüm penceresi ilk karede başlar; anahtarın doğumundan beri biriken adımlar sayılmaz.
+  // Pencere tam 1000 ms sürmediği için sayı geçen süreye bölünür.
   const simdi = performance.now();
-  if (simdi - durum.saniyeBas >= 1000) { durum.sonSaniye = durum.buSaniye; durum.buSaniye = 0; durum.saniyeBas = simdi; }
+  if (durum.saniyeBas === null) { durum.saniyeBas = simdi; durum.buSaniye = 0; }
+  else if (simdi - durum.saniyeBas >= 1000) {
+    durum.sonSaniye = Math.round(durum.buSaniye * 1000 / (simdi - durum.saniyeBas));
+    durum.buSaniye = 0; durum.saniyeBas = simdi;
+  }
   return { sonDeger, sonKonum, hedef };
 }
 
@@ -306,7 +312,7 @@ function ciz() {
 let sonYazi = 0;
 const azHareket = matchMedia("(prefers-reduced-motion: reduce)");
 function kare(zaman) {
-  if (document.hidden) return requestAnimationFrame(kare);
+  if (document.hidden) { durum.saniyeBas = null; return requestAnimationFrame(kare); }
   const r = adimla();
   if (!azHareket.matches || zaman - sonYazi > 1000) ciz();
   if (zaman - sonYazi > 100 && r.sonKonum !== null) {
