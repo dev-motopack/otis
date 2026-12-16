@@ -82,6 +82,10 @@ python fuzz_otis.py 20000 otis-rs/target/release/otis-dogrula      # bozuk girdi
 - **Protokolün otomatik doğrulanması.** Mesaj ve kasa protokolleri ProVerif ile modellendi (`proverif/`). İleri gizlilik, bütünlük ve tekrar korumalı kimlik doğrulama kanıtlanıyor; araç, belgelerde bilinen sınır olarak listelenen saldırıları da birebir buluyor. Bkz. [TASARIM.md](TASARIM.md), 8. bölüm.
 - Bunların hepsi her değişiklikte Windows, macOS ve Linux'ta otomatik olarak çalışır (Actions sekmesine bak). `test_vektorleri.json` dosyasındaki sabit test vektörleri yalnızca `hmac` ve `hashlib` ile yeniden hesaplanabilir.
 
+## OTIS nasıl yapıldı
+
+OTIS'in fikri ve gereksinimleri, kod yazmayan Batuhan'a aittir. Tasarım; Python, Rust ve JavaScript uygulamaları; testler, fuzz test düzeneği, ProVerif modelleri ve belgeler, onunla konuşarak ve onun yönlendirmesiyle Anthropic'in geliştirdiği bir yapay zekâ modeli olan Claude tarafından üretildi. Kapsam, adlandırma, lisans ve yayın kararlarını o verdi. Çalışmanın büyük kısmı makine tarafından üretildiği için bağımsız inceleme her zamankinden daha önemli: buradaki her iddia, kod ve testlerle karşılaştırılarak denetlenebilsin diye yazıldı.
+
 ## Katkı
 
 OTIS ancak çok sayıda insan onu kırmaya çalışıp başaramadığında güvenilir hâle gelir. İnceleme, saldırı denemesi, ikinci uygulama ve çeviri; hepsi memnuniyetle karşılanır. Güvenlik açıklarını [SECURITY.md](SECURITY.md) dosyasında anlatıldığı gibi gizli olarak bildir; diğer her şey için bir "issue" aç.

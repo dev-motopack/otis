@@ -83,6 +83,10 @@ python fuzz_otis.py 20000 otis-rs/target/release/otis-dogrula      # fuzzing wit
 - **Automated protocol verification.** The message and vault protocols are modeled in ProVerif (`proverif/`). It proves forward secrecy, integrity and authentication with replay protection, and finds exactly the attacks the documentation lists as known limits. See [DESIGN.md](https://github.com/dev-motopack/otis/blob/main/DESIGN.md), section 8.
 - All of this runs automatically on Windows, macOS and Linux for every change (see the Actions tab). `test_vektorleri.json` holds fixed test vectors that can be recomputed with nothing but `hmac` and `hashlib`.
 
+## How OTIS was made
+
+The idea and requirements of OTIS come from Batuhan, who does not write code. The design, the Python, Rust and JavaScript implementations, the tests, the fuzzing harness, the ProVerif models and the documentation were produced by Claude, an AI model made by Anthropic, in conversation with him and at his direction. He made the decisions on scope, naming, licensing and publication. Because most of the work was machine-generated, independent review matters even more than usual: every claim here is meant to be checked against the code and the tests.
+
 ## Contributing
 
 OTIS becomes trustworthy only when many people try to break it and fail. Reviews, attacks, second implementations and translations are all welcome. Report vulnerabilities privately as described in [SECURITY.md](https://github.com/dev-motopack/otis/blob/main/SECURITY.md); open an issue for everything else.
