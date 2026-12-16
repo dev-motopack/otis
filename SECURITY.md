@@ -37,12 +37,14 @@ Every release after 0.1.0 can be checked in three independent ways, so that nobo
    ```sh
    gh attestation verify otis_crypto-<version>-py3-none-any.whl --repo dev-motopack/otis
    ```
-3. **Rebuild it yourself.** The wheel is reproducible: built from the release commit with the commit's time as timestamp, it is the same file bit for bit, which the automatic checks confirm on every change. Compare your SHA-256 with the one on PyPI:
+3. **Rebuild it yourself.** The wheel's contents are reproducible: built from the release commit with the commit's time as timestamp, every file inside it is identical, which the automatic checks confirm on every change. The zip compression itself can differ by a few bytes between systems, so compare the contents, not the hash of the whole file. The wheel's `RECORD` file lists the SHA-256 of every other file in it, so two equal `RECORD` hashes mean equal contents:
 
    ```sh
    git clone https://github.com/dev-motopack/otis && cd otis && git checkout v<version>
    SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" python -m build --wheel
-   sha256sum dist/*.whl
+   pip download --no-deps otis-crypto==<version> -d pypi
+   unzip -p dist/*.whl '*/RECORD' | sha256sum
+   unzip -p pypi/*.whl '*/RECORD' | sha256sum
    ```
 
 Version 0.1.0 was published before this process and has only the PyPI attestation.
@@ -82,12 +84,14 @@ Yalnızca `main` dalındaki en son commit desteklenir.
    ```sh
    gh attestation verify otis_crypto-<sürüm>-py3-none-any.whl --repo dev-motopack/otis
    ```
-3. **Kendin derle.** Paket (wheel) tekrar üretilebilir: sürüm commit'inden, commit'in zamanı zaman damgası olarak kullanılarak derlendiğinde baytı baytına aynı dosya çıkar; otomatik denetimler bunu her değişiklikte doğrular. Kendi SHA-256 değerini PyPI'dekiyle karşılaştır:
+3. **Kendin derle.** Paketin (wheel) içeriği tekrar üretilebilir: sürüm commit'inden, commit'in zamanı zaman damgası olarak kullanılarak derlendiğinde içindeki her dosya birebir aynıdır; otomatik denetimler bunu her değişiklikte doğrular. Zip sıkıştırmasının kendisi sistemden sisteme birkaç bayt farklı olabilir; bu yüzden dosyanın tamamının özetini değil, içeriği karşılaştır. Paketteki `RECORD` dosyası diğer her dosyanın SHA-256 değerini listeler; iki `RECORD` özeti aynıysa içerik de aynıdır:
 
    ```sh
    git clone https://github.com/dev-motopack/otis && cd otis && git checkout v<sürüm>
    SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" python -m build --wheel
-   sha256sum dist/*.whl
+   pip download --no-deps otis-crypto==<sürüm> -d pypi
+   unzip -p dist/*.whl '*/RECORD' | sha256sum
+   unzip -p pypi/*.whl '*/RECORD' | sha256sum
    ```
 
 0.1.0 sürümü bu süreçten önce yayımlandı ve yalnızca PyPI kanıtına sahiptir.
