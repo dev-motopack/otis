@@ -9,6 +9,8 @@ OTIS has three modes:
 - **True one-time pad mode** (section 5): small secrets such as passwords, codes or short notes. Secrecy and integrity rest on no computational assumption.
 - **Message mode** (section 6): offline messaging between two devices; unlimited messages, forward secrecy. Security rests on A1.
 
+What OTIS protects against, and what it does not, is summarized in section 9 (threat model).
+
 ## 1. Three layers
 
 | Layer | What it does | Property |
@@ -145,6 +147,31 @@ The position and value in `test_vektorleri.json` were verified by recomputing th
 
 The one-time pad mode is not modeled symbolically: its security is information-theoretic and rests on Shannon's proof, which is stronger than a symbolic model.
 
+## 9. Threat model
+
+This section says, for each kind of attacker, what OTIS protects and what it does not. "Device state" means the key, channel or pad file.
+
+**Assumptions about the world.**
+- The shared secret reaches the second device without anyone else seeing it (by hand, on a USB stick, never over a network). Whoever copies it on the way can read everything that secret protects. OTIS has no way to detect this.
+- While you lock or open something, the device itself is not under the attacker's control.
+- The operating system's random generator works (for the one-time pad, see `--ek-entropi` in section 5).
+
+| Attacker | Protected | Not protected | Where |
+|---|---|---|---|
+| Sees, stores, changes, delays or drops everything between the devices (network, carrier, cloud) | Content cannot be read; any change is detected; a message cannot be replayed; in vault and message mode, the order and number of messages and when a box was locked stay hidden | Size of content, the fact that something was sent, to whom, and when; the order of one-time pad messages in one direction; dropping or delaying a message | 2, 6, 7, 8 |
+| Has a box or message, but no device state | Content, as long as A1 holds (one-time pad: unconditionally) | – | 3, 5 |
+| Captures device state today | Old box copies taken before a rotation; messages already opened; one-time pad messages already read | Everything the current state can open: boxes still in the vault, messages still in transit, and everything new until a new key is created | 3, 4, 6, 7 |
+| Captures a password-protected device state | Content, as long as the password resists guessing (scrypt, about 128 MiB of memory per guess) | A weak password | 7 |
+| Finds an old copy of the device state (backup, cloud version history) | – | Everything that old copy could open: forward secrecy is lost for that copy | 7 |
+| Runs malware on the device while it is in use | – | Everything that passes through the device: no encryption tool can protect against this | – |
+| Has physical access to the disk later | Deleted values, if full-disk encryption is used | Without it, possibly old blocks on an SSD, swap or hibernation file | 4, 5, 7 |
+| Measures timing, power or cache behaviour | Tag comparisons (constant-time) | Other parts of the Python code are not hardened | 4, 7 |
+| Forces you to hand over the key | – | OTIS offers no deniability: an opened box shows its real content | – |
+
+**Quantum computers.** OTIS uses no public-key cryptography (no RSA, no elliptic curves), so Shor's algorithm, which breaks those, has nothing to attack. The shared secret is moved by hand instead of being agreed over a network. Against the symmetric parts, Grover's algorithm at best halves the security level in bits: finding a 512-bit secret drops from 2⁵¹² to about 2²⁵⁶ steps (section 3). NIST's 2026 transition plan says it does not expect to move away from its symmetric standards as part of the post-quantum migration and places SHA-512 in its highest security category (category 5) (NIST IR 8547, sections 2.1.3 and 4.1.3). The one-time pad mode does not depend on computation at all, so it holds against any computer. The weakest point against a quantum computer is the same as against a classical one: a weak password on a device state. In theory Grover could speed up password guessing quadratically, which makes a strong password matter even more.
+
+**Artificial intelligence.** No publicly known method, with or without AI, can distinguish HMAC-SHA512 with a secret key from a random function. Such a method would be a mathematical breakthrough and would break much of today's internet security, not only OTIS. Where AI is already effective is finding mistakes in code: in 2024 Google's Big Sleep agent found an exploitable bug in SQLite that years of fuzzing had missed. The realistic risk for OTIS is therefore an implementation error, not the mathematics. OTIS answers this by being fully open and by checking itself in several independent ways: tests that prove each risk (section 8), fuzzing, three implementations that must agree byte for byte, and automated protocol verification. The internal audit in section 7 found a real flaw in exactly this way. Reviews with any tool, AI included, are welcome; see [SECURITY.md](SECURITY.md).
+
 ## References
 
 - Shannon, C. E. (1949). Communication Theory of Secrecy Systems. *Bell System Technical Journal*, 28(4).
@@ -154,4 +181,6 @@ The one-time pad mode is not modeled symbolically: its security is information-t
 - Bellare, M., Canetti, R., Krawczyk, H. (1996). Keying hash functions for message authentication. *CRYPTO '96*.
 - Blanchet, B. (2001). An efficient cryptographic protocol verifier based on Prolog rules. *CSFW 2001*.
 - Bellare, M., Yee, B. (2003). Forward-security in private-key cryptography. *CT-RSA 2003*.
+- Big Sleep team, Google Project Zero and Google DeepMind (2024). From Naptime to Big Sleep: Using Large Language Models To Catch Vulnerabilities In Real-World Code. Project Zero blog.
 - Green, M. D., Miers, I. (2015). Forward secure asynchronous messaging from puncturable encryption. *IEEE S&P 2015*.
+- Moody, D., Perlner, R., Regenscheid, A., Robinson, A., Cooper, D. (2026). Transition to Post-Quantum Cryptography Standards. NIST IR 8547.

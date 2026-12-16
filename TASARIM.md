@@ -10,6 +10,8 @@ OTIS'in üç kipi var:
 - **Gerçek OTP kipi** (bölüm 5): Parola, kod ya da kısa not gibi küçük sırlar için. Gizlilik ve bütünlük hiçbir hesaplama varsayımına dayanmaz.
 - **Mesaj kipi** (bölüm 6): İki cihaz arasında ağsız mesajlaşma; sınırsız mesaj, ileri gizlilik. Güvenlik A1'e dayanır.
 
+OTIS'in neye karşı koruduğu ve neye karşı korumadığı 9. bölümde (tehdit modeli) özetlenir.
+
 ## 1. Üç katman
 
 | Katman | Ne yapar | Özellik |
@@ -146,6 +148,31 @@ Matematik doğru olsa bile uygulama hataları bir sistemi kırabilir. Aşağıda
 
 Gerçek OTP kipi sembolik olarak modellenmedi: güvenliği bilgi kuramsaldır ve Shannon'ın kanıtına dayanır; bu, sembolik bir modelden daha güçlü bir güvencedir.
 
+## 9. Tehdit modeli
+
+Bu bölüm, her saldırgan türü için OTIS'in neyi koruduğunu ve neyi korumadığını söyler. "Cihaz durumu" anahtar, kanal ya da ped dosyası demektir.
+
+**Dünya hakkındaki varsayımlar.**
+- Paylaşılan sır, ikinci cihaza başka kimse görmeden ulaşır (elden, USB bellekle; asla ağ üzerinden). Yolda onu kopyalayan, o sırrın koruduğu her şeyi okuyabilir. OTIS bunu fark edemez.
+- Bir şeyi kilitlerken ya da açarken cihazın kendisi saldırganın denetiminde değildir.
+- İşletim sisteminin rastgele sayı üreteci çalışır (gerçek OTP için 5. bölümdeki `--ek-entropi` seçeneğine bak).
+
+| Saldırgan | Korunan | Korunmayan | Bölüm |
+|---|---|---|---|
+| İki cihaz arasındaki her şeyi görür, saklar, değiştirir, geciktirir ya da siler (ağ, taşıyıcı, bulut) | İçerik okunamaz; her değişiklik fark edilir; bir mesaj tekrar oynatılamaz; kasa ve mesaj kipinde mesajların sırası ve sayısı ile bir kutunun ne zaman kilitlendiği gizli kalır | İçeriğin boyutu, bir şey gönderildiği, kime ve ne zaman gönderildiği; bir yöndeki OTP mesajlarının sırası; bir mesajı silmek ya da geciktirmek | 2, 6, 7, 8 |
+| Elinde bir kutu ya da mesaj var, cihaz durumu yok | A1 geçerli olduğu sürece içerik (gerçek OTP'de koşulsuz) | – | 3, 5 |
+| Cihaz durumunu bugün ele geçirir | Döndürmeden önce alınmış eski kutu kopyaları; açılmış mesajlar; okunmuş OTP mesajları | Şu anki durumun açabildiği her şey: kasadaki kutular, yolda olan mesajlar ve yeni bir anahtar oluşturulana kadar gelen her yeni şey | 3, 4, 6, 7 |
+| Parolalı bir cihaz durumunu ele geçirir | Parola tahminlere dayandığı sürece içerik (scrypt, her tahmin için yaklaşık 128 MiB bellek) | Zayıf bir parola | 7 |
+| Cihaz durumunun eski bir kopyasını bulur (yedek, bulut sürüm geçmişi) | – | O eski kopyanın açabildiği her şey: ileri gizlilik o kopya için ortadan kalkar | 7 |
+| Cihaz kullanılırken üzerinde zararlı yazılım çalıştırır | – | Cihazdan geçen her şey: hiçbir şifreleme aracı buna karşı koruyamaz | – |
+| Daha sonra diske fiziksel olarak erişir | Tam disk şifrelemesi kullanılıyorsa silinmiş değerler | Kullanılmıyorsa SSD'de kalmış eski bloklar, takas ya da hazırda bekletme dosyası | 4, 5, 7 |
+| Zamanlama, güç ya da önbellek davranışını ölçer | Etiket karşılaştırmaları (sabit süreli) | Python kodunun diğer bölümleri buna karşı sağlamlaştırılmadı | 4, 7 |
+| Anahtarı vermen için seni zorlar | – | OTIS inkâr edilebilirlik sunmaz: açılan bir kutu gerçek içeriğini gösterir | – |
+
+**Kuantum bilgisayarlar.** OTIS açık anahtarlı kriptografi (RSA, eliptik eğriler) kullanmaz. Bu yüzden onları kıran Shor algoritmasının saldıracağı bir şey yoktur. Paylaşılan sır ağ üzerinden kararlaştırılmaz, elden taşınır. Simetrik parçalara karşı Grover algoritması en iyi durumda güvenlik düzeyini bit cinsinden yarıya indirir: 512 bitlik bir sırrı bulmak 2⁵¹² adımdan yaklaşık 2²⁵⁶ adıma düşer (3. bölüm). NIST'in 2026 geçiş planı, kuantum sonrası göçün parçası olarak simetrik standartlarından vazgeçmeyi beklemediğini söyler ve SHA-512'yi en yüksek güvenlik kategorisine (5. kategori) koyar (NIST IR 8547, bölüm 2.1.3 ve 4.1.3). Gerçek OTP kipi hiçbir hesaplamaya dayanmadığı için her bilgisayara karşı geçerlidir. Kuantum bilgisayara karşı en zayıf nokta, klasik bilgisayara karşı olanla aynıdır: cihaz durumundaki zayıf bir parola. Kuramsal olarak Grover parola tahminini karesel hızlandırabilir; bu da güçlü bir parolayı daha da önemli kılar.
+
+**Yapay zekâ.** Yapay zekâyla ya da onsuz, gizli anahtarlı HMAC-SHA512'yi rastgele bir fonksiyondan ayırt edebilen herkesçe bilinen bir yöntem yok. Böyle bir yöntem matematiksel bir çığır olurdu ve yalnızca OTIS'i değil, bugünkü internet güvenliğinin büyük kısmını yıkardı. Yapay zekânın şimdiden etkili olduğu yer koddaki hataları bulmaktır: 2024'te Google'ın Big Sleep ajanı, yıllarca süren fuzz testlerinin kaçırdığı, istismar edilebilir bir hatayı SQLite'ta buldu. OTIS için gerçekçi risk bu yüzden matematik değil, bir uygulama hatasıdır. OTIS buna tamamen açık olarak ve kendini birbirinden bağımsız birkaç yoldan denetleyerek karşılık verir: her riski kanıtlayan testler (8. bölüm), fuzz testi, baytı baytına uyuşmak zorunda olan üç uygulama ve protokolün otomatik doğrulanması. 7. bölümdeki iç denetim gerçek bir açığı tam da böyle buldu. Yapay zekâ dahil her araçla yapılan incelemeler memnuniyetle karşılanır; bkz. [SECURITY.md](SECURITY.md).
+
 ## Kaynaklar
 
 - Shannon, C. E. (1949). Communication Theory of Secrecy Systems. *Bell System Technical Journal*, 28(4).
@@ -155,4 +182,6 @@ Gerçek OTP kipi sembolik olarak modellenmedi: güvenliği bilgi kuramsaldır ve
 - Bellare, M., Canetti, R., Krawczyk, H. (1996). Keying hash functions for message authentication. *CRYPTO '96*.
 - Blanchet, B. (2001). An efficient cryptographic protocol verifier based on Prolog rules. *CSFW 2001*.
 - Bellare, M., Yee, B. (2003). Forward-security in private-key cryptography. *CT-RSA 2003*.
+- Big Sleep team, Google Project Zero and Google DeepMind (2024). From Naptime to Big Sleep: Using Large Language Models To Catch Vulnerabilities In Real-World Code. Project Zero blog.
 - Green, M. D., Miers, I. (2015). Forward secure asynchronous messaging from puncturable encryption. *IEEE S&P 2015*.
+- Moody, D., Perlner, R., Regenscheid, A., Robinson, A., Cooper, D. (2026). Transition to Post-Quantum Cryptography Standards. NIST IR 8547.
