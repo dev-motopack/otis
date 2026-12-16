@@ -3,11 +3,13 @@
 **One Secret. Two Devices. Infinite Synchronization.**
 Tek sır. İki cihaz. Sonsuz senkronizasyon.
 
+<a href="https://dev-motopack.github.io/otis/"><img src="docs/kafes.svg" width="100%" alt="Bir OTIS anahtarının gizli konumları, adım adım gizli bir düzende atlıyor"></a>
+
+Her nokta bir OTIS anahtarının bir adımı: 2<sup>256</sup> büyüklüğündeki uzayda gizli bir düzenle ileri ve geri atlayan, hiç tekrar etmeyen konumu. Gördüğün bir kayıt: herkese açık bir tanıtım anahtarının OTIS ile hesaplanmış ilk 128 adımı, 128 kat yavaşlatılıp 8 saniyelik bir döngü olarak oynatılıyor. Döngü tekrar eder; gerçek anahtar etmez ve saniyede 2048 adım atar. **[Tarayıcında canlı çalıştır](https://dev-motopack.github.io/otis/)**: orada anahtar senin cihazında yeni oluşur ve oradan hiç çıkmaz; bir kutu kilitleyip kapağının dönüşünü izleyebilirsin.
+
 [English](README.md) · [Tasarım ve güvenlik gerekçesi](TASARIM.md) · [Güvenlik politikası](SECURITY.md) · Lisans: Apache-2.0
 
 OTIS, tek bir sırrı paylaşan iki cihaz için ücretsiz ve açık kaynak bir şifreleme aracıdır. Ticari bir amaç gütmeden, herkes için yapıldı. Böylece herkes kendisi için değerli olanı koruyabilir ve bu korumanın tam olarak nasıl işlediğini kendi gözüyle kontrol edebilir.
-
-**[Tarayıcında çalışırken izle](https://dev-motopack.github.io/otis/)**: anahtar senin cihazında oluşur ve oradan hiç çıkmaz. Saniyede 2048 değerin gizli bir düzende atlayışını görebilir, bir kutu kilitleyebilir, kapağının her saniye dönüşünü izleyebilir ve eski bir kopyayı açmayı deneyebilirsin.
 
 > **⚠ Durum: araştırma prototipi, henüz bağımsız olarak denetlenmedi.**
 > Tasarım ve güvenlik gerekçeleri [TASARIM.md](TASARIM.md) dosyasında herkese açık, her iddia testlerle doğrulanıyor. Ancak OTIS'i henüz bağımsız bir kriptograf incelemedi. Bu inceleme yapılana kadar, hayati sırların için OTIS'i tek korumanın olarak kullanma. Tek istisna gerçek OTP kipi; onun güvenliği hiçbir hesaplama varsayımına dayanmıyor. Lütfen [SECURITY.md](SECURITY.md) dosyasını oku ve sorunları bulmamıza yardım et.

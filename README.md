@@ -2,11 +2,13 @@
 
 **One Secret. Two Devices. Infinite Synchronization.**
 
+<a href="https://dev-motopack.github.io/otis/"><img src="docs/kafes.svg" width="100%" alt="An OTIS key's secret positions jumping in a hidden order, step after step"></a>
+
+Every dot is one step of an OTIS key: its position in a space of 2<sup>256</sup>, jumping forwards and backwards in a secret order and never repeating. What you see is a recording: the first 128 steps of a public demo key, computed by OTIS, slowed down 128 times and replayed as an 8-second loop. The loop repeats; the real key does not, and it takes 2048 steps per second. **[Run it live in your browser](https://dev-motopack.github.io/otis/)**: there a new key is created on your device and never leaves it, and you can lock a box and watch its lid turn.
+
 [Türkçe](README.tr.md) · [Design and security rationale](DESIGN.md) · [Security policy](SECURITY.md) · License: Apache-2.0
 
 OTIS is free, open-source encryption for two devices that share one secret. It was built for everyone, with no commercial goal, so that anyone can protect what matters to them and check exactly how that protection works.
-
-**[Watch it run in your browser](https://dev-motopack.github.io/otis/)**: a key is created on your device and never leaves it. You can see its 2048 values per second jumping in a secret order, lock a box, watch its lid turn every second, and try to open an old copy.
 
 > **⚠ Status: research prototype, not yet independently audited.**
 > The design and its security arguments are public in [DESIGN.md](DESIGN.md) and every claim is covered by tests, but no independent cryptographer has reviewed OTIS yet. Until that happens, do not rely on it as your only protection for life-critical secrets. The one exception is the one-time pad mode, whose security does not depend on any computational assumption. Please read [SECURITY.md](SECURITY.md) and help us find problems.
