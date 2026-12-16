@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OTIS — One Secret. Two Devices. Infinite Synchronization.</title>
+<meta name="description" content="OTIS canlı tanıtımı: anahtar tarayıcınızda doğar, saniyede 2048 değer üretir, kutunun kapağı anahtarla birlikte döner.">
+<style>
+  :root {
+    --zemin: #E6E9EC; --murekkep: #13202E; --pirinc: #A87B2F; --celik: #5B6B7A;
+    --kafes: #C5CCD3; --tugla: #8C2F39; --kagit: #F3F5F7;
+    --baslik: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --metin: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --es: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--zemin); color: var(--murekkep); }
+  body { margin: 0; font: 400 1rem/1.55 var(--metin); }
+  main { max-width: 58rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+  a { color: var(--murekkep); text-decoration-color: var(--pirinc); text-underline-offset: 0.2em; }
+  :focus-visible { outline: 3px solid var(--pirinc); outline-offset: 2px; }
+
+  .ust { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+  h1 { font: 600 clamp(2.6rem, 7vw, 4.5rem)/1 var(--baslik); letter-spacing: 0.02em; margin: 0; }
+  .alt-baslik { font: italic 400 clamp(1.05rem, 2.4vw, 1.35rem)/1.3 var(--baslik); margin: 0.4rem 0 0; color: var(--celik); }
+  .dil { display: flex; gap: 0.25rem; }
+  .dil button { font: 600 0.85rem var(--metin); padding: 0.3rem 0.6rem; border: 1px solid var(--kafes);
+    background: transparent; color: var(--celik); border-radius: 4px; cursor: pointer; }
+  .dil button[aria-pressed="true"] { background: var(--murekkep); color: var(--zemin); border-color: var(--murekkep); }
+
+  .giris { max-width: 40rem; margin: 1.5rem 0 1.25rem; }
+  .kafes-cerceve { background: var(--murekkep); border-radius: 6px; overflow: hidden; }
+  canvas { display: block; width: 100%; height: clamp(14rem, 38vw, 22rem); }
+  .kafes-etiket { margin: 0.5rem 0 0; font-size: 0.85rem; color: var(--celik); max-width: 40rem; }
+  .olcum { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.75rem 1.5rem;
+    margin: 0.9rem 0 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+  .olcum dt { color: var(--celik); font-size: 0.85rem; }
+  .olcum dd { margin: 0; font: 600 1.05rem var(--metin); }
+
+  section { margin-top: 3rem; display: grid; grid-template-columns: 2.5rem 1fr; gap: 0 1rem; }
+  .no { font: 600 1.6rem/1 var(--baslik); color: var(--pirinc); padding-top: 0.15rem; }
+  h2 { font: 600 1.5rem/1.2 var(--baslik); margin: 0 0 0.5rem; }
+  section p { max-width: 40rem; margin: 0 0 0.9rem; }
+  .deger { font: 400 0.92rem/1.5 var(--es); word-break: break-all; background: var(--kagit);
+    border: 1px solid var(--kafes); border-radius: 4px; padding: 0.6rem 0.75rem; margin: 0.35rem 0 0.9rem; }
+  .deger .gizli { color: var(--celik); letter-spacing: 0.08em; }
+  .kucuk { font-size: 0.85rem; color: var(--celik); }
+
+  label.etiket { display: block; margin-bottom: 0.25rem; }
+  textarea { width: 100%; max-width: 40rem; min-height: 5rem; font: 400 1rem/1.4 var(--metin); color: var(--murekkep);
+    background: var(--kagit); border: 1px solid var(--kafes); border-radius: 4px; padding: 0.6rem 0.75rem; resize: vertical; }
+  .dugmeler { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.8rem 0; align-items: center; }
+  button.ana, button.ikincil { font: 600 0.95rem var(--metin); padding: 0.55rem 1rem; border-radius: 4px; cursor: pointer; }
+  button.ana { background: var(--pirinc); color: #fff; border: 1px solid var(--pirinc); }
+  button.ikincil { background: transparent; color: var(--murekkep); border: 1px solid var(--murekkep); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  label.secim { display: inline-flex; gap: 0.4rem; align-items: center; font-size: 0.92rem; }
+
+  .kutu { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; max-width: 46rem;
+    font-size: 0.9rem; border-left: 3px solid var(--pirinc); padding: 0.2rem 0 0.2rem 0.9rem; margin: 0.4rem 0 0; }
+  .kutu dt { color: var(--celik); }
+  .kutu dd { margin: 0; font-family: var(--es); word-break: break-all; }
+  .kutu dd.doner { transition: background-color 0.6s; }
+  .kutu dd.yeni { background: #EBDDBF; }
+  .sonuc { max-width: 40rem; padding: 0.7rem 0.9rem; border-radius: 4px; margin-top: 0.4rem; }
+  .sonuc.acik { background: #DCE6D8; }
+  .sonuc.ret { background: #EED9DB; color: var(--tugla); }
+  [hidden] { display: none !important; }
+
+  footer { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--kafes); font-size: 0.88rem; color: var(--celik); }
+  footer p { margin: 0.3rem 0; max-width: 46rem; }
+
+  @media (max-width: 34rem) {
+    section { grid-template-columns: 1fr; }
+    .no { margin-bottom: 0.3rem; }
+    .kutu { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { .kutu dd.doner { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="ust">
+    <div>
+      <h1>OTIS</h1>
+      <p class="alt-baslik" data-t="altBaslik"></p>
+    </div>
+    <div class="dil" role="group" aria-label="Dil / Language">
+      <button type="button" data-dil="tr">TR</button>
+      <button type="button" data-dil="en">EN</button>
+    </div>
+  </header>
+
+  <p class="giris" data-t="giris"></p>
+
+  <div class="kafes-cerceve">
+    <canvas id="kafes" aria-describedby="kafesAciklama"></canvas>
+  </div>
+  <p class="kafes-etiket" id="kafesAciklama"></p>
+  <dl class="olcum">
+    <div><dt data-t="olcumAdim"></dt><dd id="adim">0</dd></div>
+    <div><dt data-t="olcumSaniye"></dt><dd id="saniye">0</dd></div>
+    <div><dt data-t="olcumGeri"></dt><dd id="geri">–</dd></div>
+    <div><dt data-t="olcumTekrar"></dt><dd id="tekrar">0</dd></div>
+  </dl>
+
+  <section>
+    <div class="no">1</div>
+    <div>
+      <h2 data-t="anahtarBaslik"></h2>
+      <p data-t="anahtarMetin"></p>
+      <div class="deger"><span data-t="parmakIzi"></span> <span id="kimlik"></span></div>
+      <div class="dugmeler"><button type="button" class="ikincil" id="yeniAnahtar" data-t="yeniAnahtar"></button></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="no">2</div>
+    <div>
+      <h2 data-t="degerBaslik"></h2>
+      <p data-t="degerMetin"></p>
+      <div class="deger" aria-live="off"><span data-t="konum"></span><br><span id="konum"></span></div>
+      <div class="deger" aria-live="off"><span data-t="deger"></span><br><span id="deger"></span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="no">3</div>
+    <div>
+      <h2 data-t="kilitBaslik"></h2>
+      <p data-t="kilitMetin"></p>
+      <label for="mesaj" class="kucuk etiket" data-t="mesajEtiket"></label>
+      <textarea id="mesaj" maxlength="2000"></textarea>
+      <div class="dugmeler"><button type="button" class="ana" id="kilitle" data-t="kilitle"></button></div>
+      <dl class="kutu" id="kutu" hidden>
+        <dt data-t="kutuKonum"></dt><dd class="doner" id="kKonum"></dd>
+        <dt data-t="kutuTuz"></dt><dd class="doner" id="kTuz"></dd>
+        <dt data-t="kutuSarili"></dt><dd class="doner" id="kSarili"></dd>
+        <dt data-t="kutuGovde"></dt><dd id="kGovde"></dd>
+        <dt data-t="kutuBoyut"></dt><dd id="kBoyut"></dd>
+      </dl>
+    </div>
+  </section>
+
+  <section id="dondurBolum" hidden>
+    <div class="no">4</div>
+    <div>
+      <h2 data-t="dondurBaslik"></h2>
+      <p data-t="dondurMetin"></p>
+      <label class="secim"><input type="checkbox" id="otomatik" checked> <span data-t="otomatik"></span></label>
+      <p class="kucuk"><span data-t="silinen"></span> <strong id="silinen">0</strong></p>
+      <div class="dugmeler">
+        <button type="button" class="ana" id="ac" data-t="ac"></button>
+        <button type="button" class="ikincil" id="eskiAc" data-t="eskiAc"></button>
+      </div>
+      <div class="sonuc" id="sonuc" role="status" hidden></div>
+    </div>
+  </section>
+
+  <footer>
+    <p data-t="altBilgi1"></p>
+    <p><span data-t="altBilgi2"></span> <a href="https://github.com/dev-motopack/otis">github.com/dev-motopack/otis</a></p>
+  </footer>
+</main>
+
+<script src="otis-cekirdek.js"></script>
+<script>
+"use strict";
+const METIN = {
+  tr: {
+    altBaslik: "Tek sır. İki cihaz. Sonsuz senkronizasyon.",
+    giris: "Bu sayfada çalışan, gerçek OTIS. Anahtar az önce tarayıcında doğdu ve hiçbir yere gönderilmiyor. Sayaç saniyede 2048 kez ileri gidiyor; her adım, 2²⁵⁶ konumluk bir uzayda gizli bir noktaya atlıyor.",
+    kafesEtiket: (n, ms) => `Son ${n} adım, yani yaklaşık ${ms} milisaniye: zaman soldan sağa akar, her nokta o adımın gizli konumudur, çizgi atlayışları izler.`,
+    olcumAdim: "Adım", olcumSaniye: "Son saniyede üretilen değer", olcumGeri: "Geriye atlayan adımlar", olcumTekrar: "Tekrar eden konum",
+    anahtarBaslik: "Anahtar", parmakIzi: "Parmak izi:",
+    anahtarMetin: "512 bitlik sıra sırrı ve ileri giden ağaç yalnızca bu sekmenin belleğinde duruyor. Sırrın kendisi gösterilmez; iki cihazda aynı olması gereken parmak izi görünür.",
+    yeniAnahtar: "Yeni anahtar oluştur",
+    degerBaslik: "Şu anki değer",
+    degerMetin: "Her adımın 512 bitlik bir değeri var. Konum herkese açıktır; değer gizlidir, bu yüzden burada yalnızca başı görünür.",
+    konum: "Konum (açık):", deger: "Değer (gizli, maskeli):",
+    kilitBaslik: "Bir kutu kilitle",
+    kilitMetin: "Yazdığın mesaj, kutuya özel rastgele bir içerik anahtarıyla kilitlenir. O anahtar da kapağın içinde, şu anki adımın değeriyle sarılır.",
+    mesajEtiket: "Kilitlenecek mesaj", kilitle: "Kilitle",
+    varsayilanMesaj: "Bu kutuyu yalnızca bu anahtar açabilir.",
+    kutuKonum: "Kapak konumu", kutuTuz: "Kapak tuzu", kutuSarili: "Sarılı içerik anahtarı", kutuGovde: "Gövde (şifreli)", kutuBoyut: "Boyut",
+    dondurBaslik: "Kapak dönüyor",
+    dondurMetin: "Kapak her saniye şimdiki adıma taşınır, kullanılan değerler silinir. Gövdeye hiç dokunulmaz. Kilitlediğin anda alınmış eski bir kopya, silinmiş bir değere bağlı kalır.",
+    otomatik: "Kapağı her saniye döndür", silinen: "Şimdiye kadar silinen değer:",
+    ac: "Kutuyu aç", eskiAc: "Eski kopyayı açmayı dene",
+    acildi: "Açıldı: ", eskiRet: "Açılamadı: bu kopyanın adımındaki değer silindi ve bir daha hesaplanamaz. Kutunun güncel kopyası ise açılıyor.",
+    eskiAyni: "Kapak henüz dönmedi; eski kopya hâlâ güncel. Bir saniye bekleyip yeniden dene.",
+    bayt: "bayt",
+    altBilgi1: "Araştırma prototipi; henüz bağımsız olarak denetlenmedi. Bu sayfa hiçbir veri göndermez, çerez ve dış kaynak kullanmaz.",
+    altBilgi2: "Kaynak kodu, tasarım belgesi ve güvenlik politikası:",
+  },
+  en: {
+    altBaslik: "One Secret. Two Devices. Infinite Synchronization.",
+    giris: "What runs on this page is real OTIS. The key was just born in your browser and is never sent anywhere. The counter moves forward 2048 times per second; each step jumps to a secret point in a space of 2²⁵⁶ positions.",
+    kafesEtiket: (n, ms) => `The last ${n} steps, about ${ms} milliseconds: time flows left to right, each dot is that step's secret position, and the line follows the jumps.`,
+    olcumAdim: "Step", olcumSaniye: "Values made in the last second", olcumGeri: "Steps that jumped backwards", olcumTekrar: "Repeated positions",
+    anahtarBaslik: "Key", parmakIzi: "Fingerprint:",
+    anahtarMetin: "The 512-bit order secret and the forward-moving tree live only in this tab's memory. The secret itself is never shown; you see the fingerprint, which must match on both devices.",
+    yeniAnahtar: "Create a new key",
+    degerBaslik: "Current value",
+    degerMetin: "Every step has a 512-bit value. The position is public; the value is secret, so only its start is shown here.",
+    konum: "Position (public):", deger: "Value (secret, masked):",
+    kilitBaslik: "Lock a box",
+    kilitMetin: "Your message is locked with a random content key made for this box. That key is wrapped inside the lid with the value of the current step.",
+    mesajEtiket: "Message to lock", kilitle: "Lock",
+    varsayilanMesaj: "Only this key can open this box.",
+    kutuKonum: "Lid position", kutuTuz: "Lid salt", kutuSarili: "Wrapped content key", kutuGovde: "Body (encrypted)", kutuBoyut: "Size",
+    dondurBaslik: "The lid turns",
+    dondurMetin: "Every second the lid moves to the current step and the used values are deleted. The body is never touched. An old copy taken when you locked the box stays tied to a deleted value.",
+    otomatik: "Rotate the lid every second", silinen: "Values deleted so far:",
+    ac: "Open the box", eskiAc: "Try to open the old copy",
+    acildi: "Opened: ", eskiRet: "Could not open: the value at this copy's step was deleted and can never be computed again. The box's current copy still opens.",
+    eskiAyni: "The lid has not turned yet, so the old copy is still current. Wait a second and try again.",
+    bayt: "bytes",
+    altBilgi1: "Research prototype, not yet independently audited. This page sends no data and uses no cookies or outside resources.",
+    altBilgi2: "Source code, design document and security policy:",
+  },
+};
+
+let dil = (navigator.language || "en").toLowerCase().startsWith("tr") ? "tr" : "en";
+const $ = (id) => document.getElementById(id);
+const t = (k) => METIN[dil][k];
+function diliUygula() {
+  document.documentElement.lang = dil;
+  for (const e of document.querySelectorAll("[data-t]")) if (typeof t(e.dataset.t) === "string") e.textContent = t(e.dataset.t);
+  etiketiYaz();
+  for (const b of document.querySelectorAll("[data-dil]")) b.setAttribute("aria-pressed", String(b.dataset.dil === dil));
+  if (!$("mesaj").dataset.degisti) $("mesaj").value = t("varsayilanMesaj");
+  if (durum.kutu) kutuyuGoster(false);
+}
+for (const b of document.querySelectorAll("[data-dil]")) b.addEventListener("click", () => { dil = b.dataset.dil; diliUygula(); });
+$("mesaj").addEventListener("input", () => { $("mesaj").dataset.degisti = "1"; });
+
+const hex64 = (x) => x.toString(16).padStart(64, "0").replace(/(.{16})(?=.)/g, "$1 ");
+const maske = (b, n) => OTIS.hex(b.subarray(0, n)) + '<span class="gizli"> ••••••••••••••••</span>';
+
+const N = 2048;                                   // grafikte son bir saniye
+const durum = { a: null, son: 0n, konumlar: new Float64Array(N), yazilan: 0, geri: 0, toplam: 0, onceki: null,
+                gorulen: new Set(), tekrar: 0, saniyeBas: performance.now(), buSaniye: 0, sonSaniye: 0,
+                kutu: null, eski: null, silinen: 0n };
+
+function anahtarOlustur() {
+  durum.a = OTIS.Anahtar.yeni();
+  Object.assign(durum, { son: -1n, yazilan: 0, geri: 0, toplam: 0, onceki: null, gorulen: new Set(), tekrar: 0,
+                         kutu: null, eski: null, silinen: 0n });
+  $("kimlik").textContent = OTIS.hex(durum.a.kimlik);
+  $("kutu").hidden = true; $("dondurBolum").hidden = true; $("sonuc").hidden = true;
+}
+
+// ------------------------------------------------------------ canlı döngü
+function adimla() {
+  const a = durum.a, hedef = a.adimSimdi();
+  let i = durum.son + 1n;
+  if (hedef - i > BigInt(2 * N)) i = hedef - BigInt(N);       // sekme arka plandaydıysa yetiş
+  if (i < a.adim) i = a.adim;                                  // döndürmeyle silinen adımlar atlanır
+  let sonDeger = null, sonKonum = null;
+  for (; i <= hedef; i++) {
+    const p = a.perm.konum(i);
+    sonDeger = a.deger(i, p);
+    sonKonum = p;
+    const y = Number(p >> 203n) / 2 ** 53;
+    durum.konumlar[durum.yazilan++ % N] = y;
+    if (durum.onceki !== null) { durum.toplam++; if (p < durum.onceki) durum.geri++; }
+    durum.onceki = p;
+    const anahtar = p.toString(36);
+    if (durum.gorulen.has(anahtar)) durum.tekrar++;
+    durum.gorulen.add(anahtar);
+    if (durum.gorulen.size > 200000) durum.gorulen.clear();
+    durum.buSaniye++;
+  }
+  durum.son = hedef;
+  const simdi = performance.now();
+  if (simdi - durum.saniyeBas >= 1000) { durum.sonSaniye = durum.buSaniye; durum.buSaniye = 0; durum.saniyeBas = simdi; }
+  return { sonDeger, sonKonum, hedef };
+}
+
+const tuval = $("kafes"), ctx = tuval.getContext("2d");
+const gosterilen = () => Math.max(48, Math.floor(tuval.clientWidth / 4));   // ekrana sığan adım sayısı
+function etiketiYaz() {
+  const n = gosterilen();
+  $("kafesAciklama").textContent = t("kafesEtiket")(n, Math.round(n / OTIS.HZ * 1000));
+}
+addEventListener("resize", etiketiYaz);
+function ciz() {
+  const olcek = window.devicePixelRatio || 1, g = tuval.clientWidth, y = tuval.clientHeight;
+  if (tuval.width !== Math.round(g * olcek)) { tuval.width = Math.round(g * olcek); tuval.height = Math.round(y * olcek); }
+  ctx.setTransform(olcek, 0, 0, olcek, 0, 0);
+  ctx.fillStyle = "#13202E"; ctx.fillRect(0, 0, g, y);
+  ctx.strokeStyle = "rgba(197,204,211,0.10)"; ctx.lineWidth = 1;                 // kafes çubukları
+  for (let x = 0; x <= g; x += g / 16) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, y); ctx.stroke(); }
+  for (let k = 0; k <= y; k += y / 8) { ctx.beginPath(); ctx.moveTo(0, k + 0.5); ctx.lineTo(g, k + 0.5); ctx.stroke(); }
+  const k = gosterilen(), adet = Math.min(durum.yazilan, k), bas = durum.yazilan - adet, ust = 12, alt = y - 12;
+  const nokta = (j) => [8 + (j / (k - 1)) * (g - 16), ust + durum.konumlar[(bas + j) % N] * (alt - ust)];
+  ctx.strokeStyle = "rgba(201,161,90,0.35)"; ctx.lineWidth = 1; ctx.beginPath();          // atlayış izi
+  for (let j = 0; j < adet; j++) { const [px, py] = nokta(j); j ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+  ctx.stroke();
+  ctx.fillStyle = "#C9A15A";
+  for (let j = 0; j < adet; j++) { const [px, py] = nokta(j); ctx.beginPath(); ctx.arc(px, py, 2, 0, 7); ctx.fill(); }
+  if (adet) { const [px, py] = nokta(adet - 1); ctx.fillStyle = "#F3E3BE"; ctx.beginPath(); ctx.arc(px, py, 4, 0, 7); ctx.fill(); }
+}
+
+let sonYazi = 0;
+const azHareket = matchMedia("(prefers-reduced-motion: reduce)");
+function kare(zaman) {
+  if (document.hidden) return requestAnimationFrame(kare);
+  const r = adimla();
+  if (!azHareket.matches || zaman - sonYazi > 1000) ciz();
+  if (zaman - sonYazi > 100 && r.sonKonum !== null) {
+    sonYazi = zaman;
+    $("adim").textContent = r.hedef.toLocaleString(dil);
+    $("saniye").textContent = durum.sonSaniye.toLocaleString(dil);
+    $("geri").textContent = durum.toplam ? (durum.geri / durum.toplam).toLocaleString(dil, { style: "percent", maximumFractionDigits: 1 }) : "–";
+    $("tekrar").textContent = durum.tekrar.toLocaleString(dil);
+    $("konum").textContent = hex64(r.sonKonum);
+    $("deger").innerHTML = maske(r.sonDeger, 6);
+  }
+  requestAnimationFrame(kare);
+}
+
+// ------------------------------------------------------------ kasa
+function kutuyuGoster(yeniMi) {
+  const k = durum.kutu;
+  $("kKonum").textContent = hex64(OTIS.sayi(k.subarray(56, 88)));
+  $("kTuz").textContent = OTIS.hex(k.subarray(88, 120));
+  $("kSarili").innerHTML = maske(k.subarray(120, 184), 4);
+  $("kGovde").textContent = OTIS.hex(k.subarray(312, 312 + 24)) + (k.length > 336 ? " …" : "");
+  $("kBoyut").textContent = k.length + " " + t("bayt");
+  $("silinen").textContent = durum.silinen.toLocaleString(dil);
+  if (yeniMi && !azHareket.matches) for (const e of document.querySelectorAll(".kutu dd.doner")) {
+    e.classList.add("yeni"); setTimeout(() => e.classList.remove("yeni"), 400);
+  }
+}
+function sonucGoster(sinif, yazi) {
+  const s = $("sonuc");
+  s.className = "sonuc " + sinif; s.textContent = yazi; s.hidden = false;
+}
+$("kilitle").addEventListener("click", () => {
+  durum.kutu = OTIS.kilitle(durum.a, new TextEncoder().encode($("mesaj").value));
+  durum.eski = durum.kutu;                         // kilitlendiği anda alınmış bir kopya
+  durum.silinen = 0n;
+  $("kutu").hidden = false; $("dondurBolum").hidden = false; $("sonuc").hidden = true;
+  kutuyuGoster(true);
+});
+$("ac").addEventListener("click", () => {
+  sonucGoster("acik", t("acildi") + new TextDecoder().decode(OTIS.ac(durum.a, durum.kutu)));
+});
+$("eskiAc").addEventListener("click", () => {
+  if (durum.eski === durum.kutu) return sonucGoster("ret", t("eskiAyni"));
+  try {
+    OTIS.ac(durum.a, durum.eski);
+    sonucGoster("acik", t("acildi"));
+  } catch (e) {
+    if (!(e instanceof OTIS.OtisHatasi)) throw e;
+    sonucGoster("ret", t("eskiRet"));
+  }
+});
+setInterval(() => {
+  if (!durum.kutu || !$("otomatik").checked || document.hidden) return;
+  const r = OTIS.dondur(durum.a, durum.kutu);
+  durum.kutu = r.kutu;
+  durum.silinen += r.silinen;
+  kutuyuGoster(true);
+}, 1000);
+
+$("yeniAnahtar").addEventListener("click", anahtarOlustur);
+anahtarOlustur();
+diliUygula();
+requestAnimationFrame(kare);
+</script>
+</body>
+</html>
