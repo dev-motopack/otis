@@ -1,0 +1,11 @@
+# Secret and personal files are never committed / Gizli ve kişisel dosyalar asla yüklenmez
+*.key
+*.key.*
+*.kanal
+*.kanal.*
+*.ped
+*.yaziliyor
+*.otis
+*.otp
+*.msj
+__pycache__/
