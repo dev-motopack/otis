@@ -16,4 +16,4 @@ sha2 = { version = "0.11", features = ["zeroize"] }
 zeroize = { version = "1.9.2", features = ["serde", "zeroize_derive"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Globalization"] }
+windows-sys = { version = "0.101", features = ["Win32_Globalization"] }
